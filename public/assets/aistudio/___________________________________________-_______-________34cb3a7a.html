@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>حاسبة المعدلات المدرسية الجزائرية | ابتدائي - متوسط - ثانوي</title>
+    <!-- استيراد خط تجوال العربي العصري -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <!-- استيراد مكتبة Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Tajawal', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* إخفاء أسهم الزيادة والنقصان الافتراضية في حقول الأرقام لمظهر أنظف على الهاتف */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        /* تحسين التمرير السلس */
+        html {
+            scroll-behavior: smooth;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* حركات انسيابية خفيفة للبطاقات وتحديث القيم */
+        @keyframes cardEnter {
+            from {
+                opacity: 0;
+                transform: translateY(10px) scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        @keyframes coeffPop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.14); }
+            100% { transform: scale(1); }
+        }
+        @keyframes spinOnce {
+            from { transform: rotate(-90deg) scale(0.7); opacity: 0; }
+            to { transform: rotate(0deg) scale(1); opacity: 1; }
+        }
+        .animate-card-enter {
+            animation: cardEnter 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            opacity: 0;
+        }
+        .animate-coeff-pop {
+            animation: coeffPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .animate-icon-switch {
+            animation: spinOnce 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans min-h-screen flex flex-col justify-between transition-colors duration-300 selection:bg-indigo-500 selection:text-white pb-28 sm:pb-8">
+
+    <!-- الشريط العلوي (الهيدر) -->
+    <header class="bg-gradient-to-bl from-indigo-600 via-blue-600 to-cyan-600 dark:from-slate-900 dark:via-indigo-950 dark:to-slate-900 text-white shadow-lg dark:border-b dark:border-slate-800 transition-colors duration-300">
+        <div class="max-w-5xl mx-auto px-4 pt-5 pb-6 sm:py-8">
+            <!-- الصف العلوي: العنوان + زر الوضع الليلي -->
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <div class="inline-flex items-center gap-1.5 bg-white/15 dark:bg-indigo-500/20 backdrop-blur-sm px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold text-amber-200 dark:text-indigo-300 mb-2 border border-white/10">
+                        <span>🇩🇿</span>
+                        <span>المعاملات الرسمية لوزارة التربية الوطنية</span>
+                    </div>
+                    <h1 class="text-xl sm:text-3xl font-black tracking-tight flex items-center gap-2">
+                        <span class="bg-white/20 dark:bg-indigo-500/20 p-1.5 sm:p-2 rounded-xl">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 sm:h-7 sm:w-7 text-amber-300 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                            </svg>
+                        </span>
+                        حاسبة المعدلات الشاملة
+                    </h1>
+                </div>
+
+                <!-- زر التبديل بين الوضع المظلم والمشرق -->
+                <button id="theme-toggle" onclick="toggleTheme()" aria-label="تبديل المظهر" class="p-2.5 sm:p-3 rounded-2xl bg-white/15 hover:bg-white/25 dark:bg-slate-800 dark:hover:bg-slate-700 text-white border border-white/15 dark:border-slate-700 transition-all active:scale-95 shadow-sm shrink-0">
+                    <!-- أيقونة الشمس (تظهر في الوضع المظلم) -->
+                    <svg id="icon-sun" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 sm:h-6 sm:w-6 text-amber-300 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                    <!-- أيقونة القمر (تظهر في الوضع المشرق) -->
+                    <svg id="icon-moon" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 sm:h-6 sm:w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                    </svg>
+            <!-- أزرار اختيار الطور التعليمي (Segmented Control عصري مع مؤشر منزلق) -->
+            <div class="relative mt-5 bg-black/20 dark:bg-slate-950/60 backdrop-blur-md p-1.5 rounded-2xl grid grid-cols-3 gap-1.5 border border-white/10 dark:border-slate-800">
+                <!-- المؤشر المنزلق -->
+                <div id="cycle-indicator" class="absolute top-1.5 bottom-1.5 right-1.5 w-[calc(33.333%-6px)] bg-white dark:bg-indigo-600 rounded-xl shadow transition-transform duration-300 ease-out pointer-events-none"></div>
+
+                <button id="btn-cycle-primary" onclick="selectCycle('primary')" class="relative z-10 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition-colors duration-300 text-white">
+                    الابتدائي
+                </button>
+                <button id="btn-cycle-middle" onclick="selectCycle('middle')" class="relative z-10 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition-colors duration-300 text-white">
+                    المتوسط
+                </button>
+                <button id="btn-cycle-secondary" onclick="selectCycle('secondary')" class="relative z-10 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition-colors duration-300 text-indigo-700 dark:text-white">
+                    الثانوي
+                </button>
+            </div>
+
+            <!-- اختيار المستوى / الشعبة -->
+            <div class="mt-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                <div class="relative flex-grow">
+                    <select id="level-select" onchange="selectLevel(this.value)" class="w-full appearance-none bg-white dark:bg-slate-800 text-slate-800 dark:text-white font-bold text-sm rounded-2xl px-4 py-3 pl-10 outline-none focus:ring-2 focus:ring-amber-300 dark:focus:ring-indigo-500 shadow-sm border border-transparent dark:border-slate-700 cursor-pointer transition-colors">
+                        <!-- يتم ملؤه تلقائياً -->
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center px-3.5 text-slate-500 dark:text-slate-400">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </div>
+                </div>
+
+                <div id="official-ref-badge" class="text-[11px] sm:text-xs text-indigo-100 dark:text-slate-400 bg-white/10 dark:bg-slate-800/70 px-3.5 py-2.5 rounded-2xl border border-white/10 dark:border-slate-700/70 text-center sm:text-right">
+                    المرجع: القرار الوزاري رقم 186
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="max-w-5xl w-full mx-auto px-3.5 sm:px-4 py-5 flex-grow">
+        
+        <!-- بطاقة القاعدة والمواد الاختيارية -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-4 mb-5 shadow-sm transition-colors">
+            <div class="flex items-start gap-3">
+                <div class="bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 p-2 rounded-xl shrink-0 mt-0.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                    </svg>
+                </div>
+                <div class="text-xs sm:text-sm">
+                    <p class="font-extrabold text-slate-800 dark:text-slate-100">قاعدة الحساب (<span id="scale-label" class="text-indigo-600 dark:text-indigo-400">من 20</span>):</p>
+                    <p id="formula-desc" class="text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                        (التقويم المستمر + معدل الفروض + الاختبار × 2) ÷ 4
+                    </p>
+                </div>
+            </div>
+
+            <!-- أزرار تفعيل/إلغاء المواد الاختيارية -->
+            <div id="optional-toggles-wrapper" class="mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <span class="block text-[11px] font-bold text-slate-400 dark:text-slate-500 mb-2">المواد الاختيارية أو المعفاة (اضغط للتفعيل/الإلغاء):</span>
+                <div id="optional-toggles" class="flex flex-wrap gap-2">
+                    <!-- يتم توليد الأزرار هنا -->
+                </div>
+            </div>
+        </div>
+
+        <!-- أزرار التحكم السريعة (ملء تجريبي / مسح / نسخ) -->
+        <div class="flex items-center justify-between gap-2 mb-4">
+            <div class="flex items-center gap-2">
+                <button onclick="fillDemoData()" class="px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 font-bold text-xs sm:text-sm transition active:scale-95 flex items-center gap-1.5 border border-indigo-200/50 dark:border-indigo-500/20">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                    <span>نقاط تجريبية</span>
+                </button>
+                <button onclick="resetAll()" class="px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/25 font-bold text-xs sm:text-sm transition active:scale-95 flex items-center gap-1.5 border border-rose-200/50 dark:border-rose-500/20">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    <span>مسح الكل</span>
+                </button>
+            </div>
+
+            <button onclick="copyResult()" class="px-3.5 py-2 rounded-xl bg-slate-800 dark:bg-slate-800 text-white hover:bg-slate-700 font-bold text-xs sm:text-sm transition active:scale-95 flex items-center gap-1.5 shadow-sm border border-transparent dark:border-slate-700">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                </svg>
+                <span>نسخ النتيجة</span>
+            </button>
+        </div>
+
+        <!-- شبكة بطاقات المواد (متجاوبة 100% للهاتف بدون تمرير أفقي) -->
+        <div id="subjects-container" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+            <!-- يتم توليد بطاقات المواد هنا -->
+        </div>
+
+        <!-- ملخص المجاميع -->
+        <div class="mt-5 bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 flex items-center justify-around text-center shadow-sm">
+            <div>
+                <span class="block text-xs text-slate-400 dark:text-slate-500 font-bold">مجموع المعاملات</span>
+                <span id="total-coeff" class="text-lg sm:text-xl font-black text-indigo-600 dark:text-indigo-400">0</span>
+            </div>
+            <div class="h-8 w-px bg-slate-200 dark:bg-slate-800"></div>
+            <div>
+                <span class="block text-xs text-slate-400 dark:text-slate-500 font-bold">المجموع العام للنقاط</span>
+                <span id="total-points" class="text-lg sm:text-xl font-black text-slate-800 dark:text-slate-100">0.00</span>
+            </div>
+        </div>
+
+        <!-- بطاقة النتيجة النهائية (للشاشات الكبيرة والمتوسطة) -->
+        <div id="result-card" class="mt-6 rounded-3xl p-6 sm:p-8 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 shadow-lg transition-all duration-300 flex flex-col sm:flex-row items-center justify-between gap-5">
+            <div class="text-center sm:text-right">
+                <span id="stream-badge" class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 mb-2">
+                    الأولى ثانوي — جذع مشترك علوم وتكنولوجيا
+                </span>
+                <h2 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-white">المعدل الفصلي العام</h2>
+                <p id="mention-text" class="text-slate-500 dark:text-slate-400 font-medium text-sm mt-1">أدخل نقاطك في البطاقات أعلاه لحساب المعدل</p>
+            </div>
+
+            <div id="average-box" class="px-8 py-4 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center min-w-[175px] w-full sm:w-auto">
+                <span id="average-scale-text" class="block text-xs text-slate-500 dark:text-slate-400 font-bold mb-0.5">المعدل من 20</span>
+                <span id="final-average" class="text-4xl sm:text-5xl font-black text-slate-800 dark:text-white tracking-tight">0.00</span>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- شريط النتيجة العائم أسفل الشاشة للهواتف الذكية (Sticky Bottom Bar) -->
+    <div id="mobile-sticky-bar" onclick="scrollToResult()" class="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800 px-4 py-3 shadow-[0_-8px_25px_-5px_rgba(0,0,0,0.1)] flex items-center justify-between cursor-pointer transition-colors">
+        <div class="flex items-center gap-2.5">
+            <div id="sticky-dot" class="w-3 h-3 rounded-full bg-slate-400 animate-pulse"></div>
+            <div>
+                <span class="block text-[11px] font-bold text-slate-400 dark:text-slate-500">المعدل الفصلي المباشر</span>
+                <span id="sticky-mention" class="text-xs font-extrabold text-slate-700 dark:text-slate-200 truncate max-w-[190px] block">في انتظار إدخال النقاط...</span>
+            </div>
+        </div>
+        <div class="flex items-baseline gap-1 bg-indigo-600 dark:bg-indigo-500 text-white px-4 py-1.5 rounded-2xl shadow-sm">
+            <span id="sticky-average" class="text-xl font-black tracking-tight">0.00</span>
+            <span id="sticky-scale" class="text-[11px] font-bold opacity-80">/20</span>
+        </div>
+    </div>
+
+    <!-- إشعار منبثق (Toast) -->
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 bg-slate-900 dark:bg-slate-800 text-white px-5 py-3 rounded-2xl shadow-2xl border border-slate-700 text-xs sm:text-sm font-bold opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-2 z-50 whitespace-nowrap">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-emerald-400 shrink-0" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+        </svg>
+        <span id="toast-msg">تم النسخ بنجاح!</span>
+    </div>
+
+    <!-- التذييل -->
+    <footer class="text-center py-6 text-slate-400 dark:text-slate-600 text-xs border-t border-slate-200/60 dark:border-slate-800/60 mt-8 px-4">
+        جميع المعاملات مطابقة للمناشير الرسمية لوزارة التربية الوطنية الجزائرية • بالتوفيق للجميع
+    </footer>
+
+    <!-- قاعدة البيانات الرسمية والمنطق البرمجي -->
+    <script>
+        /**
+         * إدارة الوضع المظلم والمشرق (Dark / Light Mode)
+         */
+        function initTheme() {
+            const savedTheme = localStorage.getItem('dz-grades-theme');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            
+            if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+                document.documentElement.classList.add('dark');
+                updateThemeIcons(true);
+            } else {
+                document.documentElement.classList.remove('dark');
+                updateThemeIcons(false);
+            }
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('dz-grades-theme', isDark ? 'dark' : 'light');
+            updateThemeIcons(isDark);
+        }
+
+        function updateThemeIcons(isDark) {
+            const sunIcon = document.getElementById('icon-sun');
+            const moonIcon = document.getElementById('icon-moon');
+            if (isDark) {
+                sunIcon.classList.remove('hidden');
+                sunIcon.classList.remove('animate-icon-switch');
+                void sunIcon.offsetWidth;
+                sunIcon.classList.add('animate-icon-switch');
+                moonIcon.classList.add('hidden');
+            } else {
+                moonIcon.classList.remove('hidden');
+                moonIcon.classList.remove('animate-icon-switch');
+                void moonIcon.offsetWidth;
+                moonIcon.classList.add('animate-icon-switch');
+                sunIcon.classList.add('hidden');
+            }
+        }
+
+        /**
+         * قاعدة بيانات المعاملات الرسمية حسب وزارة التربية الوطنية الجزائرية
+         */
+        const curriculumData = {
+            primary: {
+                name: 'التعليم الابتدائي',
+                maxScore: 10,
+                passScore: 5,
+                ref: 'المرجع: المنشور الوزاري للتقويم البيداغوجي (من 10)',
+                levels: {
+                    '1ap_2ap': {
+                        name: 'السنة الأولى والثانية ابتدائي (1AP - 2AP)',
+                        subjects: [
+                            { id: 'arabic', name: 'اللغة العربية', coeff: 2, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 2, active: true },
+                            { id: 'islamic', name: 'التربية الإسلامية', coeff: 1, active: true },
+                            { id: 'science', name: 'التربية العلمية والتكنولوجية', coeff: 1, active: true },
+                            { id: 'civic', name: 'التربية المدنية', coeff: 1, active: true },
+                            { id: 'art', name: 'التربية التشكيلية / الموسيقية', coeff: 1, active: true, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '3ap': {
+                        name: 'السنة الثالثة ابتدائي (3AP)',
+                        subjects: [
+                            { id: 'arabic', name: 'اللغة العربية', coeff: 3, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 2, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 2, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 1, active: true },
+                            { id: 'islamic', name: 'التربية الإسلامية', coeff: 1, active: true },
+                            { id: 'science', name: 'التربية العلمية والتكنولوجية', coeff: 1, active: true },
+                            { id: 'civic', name: 'التربية المدنية', coeff: 1, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 1, active: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 1, active: false, optional: true },
+                            { id: 'art', name: 'التربية التشكيلية / الموسيقية', coeff: 1, active: true, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '4ap_5ap': {
+                        name: 'السنة الرابعة والخامسة ابتدائي (4AP - 5AP)',
+                        subjects: [
+                            { id: 'arabic', name: 'اللغة العربية', coeff: 3, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 2, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 2, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 1, active: true },
+                            { id: 'islamic', name: 'التربية الإسلامية', coeff: 1, active: true },
+                            { id: 'science', name: 'التربية العلمية والتكنولوجية', coeff: 1, active: true },
+                            { id: 'civic', name: 'التربية المدنية', coeff: 1, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 1, active: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'art', name: 'التربية التشكيلية / الموسيقية', coeff: 1, active: true, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    }
+                }
+            },
+            middle: {
+                name: 'التعليم المتوسط',
+                maxScore: 20,
+                passScore: 10,
+                ref: 'المرجع: مواقيت ومعاملات التعليم المتوسط الرسمية',
+                levels: {
+                    '1am': {
+                        name: 'السنة الأولى متوسط (1AM)',
+                        subjects: [
+                            { id: 'arabic', name: 'اللغة العربية', coeff: 2, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 2, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 2, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 1, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 1, active: true },
+                            { id: 'science', name: 'علوم الطبيعة والحياة', coeff: 1, active: true },
+                            { id: 'physics', name: 'العلوم الفيزيائية والتكنولوجيا', coeff: 1, active: true },
+                            { id: 'islamic', name: 'التربية الإسلامية', coeff: 1, active: true },
+                            { id: 'civic', name: 'التربية المدنية', coeff: 1, active: true },
+                            { id: 'info', name: 'المعلوماتية (الإعلام الآلي)', coeff: 1, active: true, optional: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 1, active: false, optional: true },
+                            { id: 'art', name: 'التربية الفنية / الموسيقية', coeff: 1, active: true, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '2am_3am': {
+                        name: 'السنة الثانية والثالثة متوسط (2AM - 3AM)',
+                        subjects: [
+                            { id: 'arabic', name: 'اللغة العربية', coeff: 3, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 3, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 2, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 2, active: true },
+                            { id: 'science', name: 'علوم الطبيعة والحياة', coeff: 2, active: true },
+                            { id: 'physics', name: 'العلوم الفيزيائية والتكنولوجيا', coeff: 2, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 1, active: true },
+                            { id: 'islamic', name: 'التربية الإسلامية', coeff: 1, active: true },
+                            { id: 'civic', name: 'التربية المدنية', coeff: 1, active: true },
+                            { id: 'info', name: 'المعلوماتية (الإعلام الآلي)', coeff: 1, active: true, optional: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'art', name: 'التربية الفنية / الموسيقية', coeff: 1, active: true, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '4am': {
+                        name: 'السنة الرابعة متوسط (4AM / BEM)',
+                        subjects: [
+                            { id: 'arabic', name: 'اللغة العربية', coeff: 5, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 4, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 3, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 3, active: true },
+                            { id: 'science', name: 'علوم الطبيعة والحياة', coeff: 2, active: true },
+                            { id: 'physics', name: 'العلوم الفيزيائية والتكنولوجيا', coeff: 2, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 2, active: true },
+                            { id: 'islamic', name: 'التربية الإسلامية', coeff: 2, active: true },
+                            { id: 'civic', name: 'التربية المدنية', coeff: 1, active: true },
+                            { id: 'info', name: 'المعلوماتية (الإعلام الآلي)', coeff: 1, active: false, optional: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'art', name: 'التربية الفنية / الموسيقية', coeff: 1, active: true, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    }
+                }
+            },
+            secondary: {
+                name: 'التعليم الثانوي',
+                maxScore: 20,
+                passScore: 10,
+                ref: 'المرجع: القرار الوزاري رقم 186 للتعليم الثانوي',
+                levels: {
+                    '1as_science': {
+                        name: '1 ثانوي — جذع مشترك علوم وتكنولوجيا',
+                        subjects: [
+                            { id: 'math', name: 'الرياضيات', coeff: 5, active: true },
+                            { id: 'physics', name: 'العلوم الفيزيائية', coeff: 4, active: true },
+                            { id: 'science', name: 'علوم الطبيعة والحياة', coeff: 4, active: true },
+                            { id: 'arabic', name: 'اللغة العربية وآدابها', coeff: 3, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 2, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 2, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 2, active: true },
+                            { id: 'islamic', name: 'العلوم الإسلامية', coeff: 2, active: true },
+                            { id: 'tech', name: 'التكنولوجيا', coeff: 2, active: true },
+                            { id: 'info', name: 'المعلوماتية', coeff: 2, active: true, optional: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '1as_arts': {
+                        name: '1 ثانوي — جذع مشترك آداب',
+                        subjects: [
+                            { id: 'arabic', name: 'اللغة العربية وآدابها', coeff: 5, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 3, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 3, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 3, active: true },
+                            { id: 'islamic', name: 'العلوم الإسلامية', coeff: 2, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 2, active: true },
+                            { id: 'physics', name: 'العلوم الفيزيائية', coeff: 2, active: true },
+                            { id: 'science', name: 'علوم الطبيعة والحياة', coeff: 2, active: true },
+                            { id: 'info', name: 'المعلوماتية', coeff: 2, active: true, optional: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '2as_science': {
+                        name: '2 ثانوي — علوم تجريبية',
+                        subjects: [
+                            { id: 'science', name: 'علوم الطبيعة والحياة', coeff: 6, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 5, active: true },
+                            { id: 'physics', name: 'العلوم الفيزيائية', coeff: 5, active: true },
+                            { id: 'arabic', name: 'اللغة العربية وآدابها', coeff: 2, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 2, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 2, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 2, active: true },
+                            { id: 'islamic', name: 'العلوم الإسلامية', coeff: 2, active: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '2as_math': {
+                        name: '2 ثانوي — رياضيات',
+                        subjects: [
+                            { id: 'math', name: 'الرياضيات', coeff: 7, active: true },
+                            { id: 'physics', name: 'العلوم الفيزيائية', coeff: 6, active: true },
+                            { id: 'science', name: 'علوم الطبيعة والحياة', coeff: 2, active: true },
+                            { id: 'arabic', name: 'اللغة العربية وآدابها', coeff: 2, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 2, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 2, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 2, active: true },
+                            { id: 'islamic', name: 'العلوم الإسلامية', coeff: 2, active: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '2as_tech': {
+                        name: '2 ثانوي — تقني رياضي (جميع الهندسات)',
+                        subjects: [
+                            { id: 'tech', name: 'التكنولوجيا (الهندسة)', coeff: 6, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 6, active: true },
+                            { id: 'physics', name: 'العلوم الفيزيائية', coeff: 5, active: true },
+                            { id: 'arabic', name: 'اللغة العربية وآدابها', coeff: 2, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 2, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 2, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 2, active: true },
+                            { id: 'islamic', name: 'العلوم الإسلامية', coeff: 2, active: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '2as_gestion': {
+                        name: '2 ثانوي — تسيير واقتصاد',
+                        subjects: [
+                            { id: 'accounting', name: 'التسيير المحاسبي والمالي', coeff: 5, active: true },
+                            { id: 'economics', name: 'الاقتصاد والمناجمنت', coeff: 4, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 3, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 3, active: true },
+                            { id: 'law', name: 'القانون', coeff: 2, active: true },
+                            { id: 'arabic', name: 'اللغة العربية وآدابها', coeff: 2, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 2, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 2, active: true },
+                            { id: 'islamic', name: 'العلوم الإسلامية', coeff: 2, active: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '2as_philo': {
+                        name: '2 ثانوي — آداب وفلسفة',
+                        subjects: [
+                            { id: 'arabic', name: 'اللغة العربية وآدابها', coeff: 5, active: true },
+                            { id: 'philo', name: 'الفلسفة', coeff: 5, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 4, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 3, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 3, active: true },
+                            { id: 'islamic', name: 'العلوم الإسلامية', coeff: 2, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 2, active: true },
+                            { id: 'science', name: 'علوم الطبيعة والحياة', coeff: 1, active: true },
+                            { id: 'physics', name: 'العلوم الفيزيائية', coeff: 1, active: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '2as_lang': {
+                        name: '2 ثانوي — لغات أجنبية',
+                        subjects: [
+                            { id: 'arabic', name: 'اللغة العربية وآدابها', coeff: 4, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 4, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 4, active: true },
+                            { id: 'lang3', name: 'اللغة الأجنبية الثالثة', coeff: 4, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 4, active: true },
+                            { id: 'islamic', name: 'العلوم الإسلامية', coeff: 2, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 2, active: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '3as_science': {
+                        name: '3 ثانوي (BAC) — علوم تجريبية',
+                        subjects: [
+                            { id: 'science', name: 'علوم الطبيعة والحياة', coeff: 6, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 5, active: true },
+                            { id: 'physics', name: 'العلوم الفيزيائية', coeff: 5, active: true },
+                            { id: 'arabic', name: 'اللغة العربية وآدابها', coeff: 3, active: true },
+                            { id: 'philo', name: 'الفلسفة', coeff: 2, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 2, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 2, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 2, active: true },
+                            { id: 'islamic', name: 'العلوم الإسلامية', coeff: 2, active: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '3as_math': {
+                        name: '3 ثانوي (BAC) — رياضيات',
+                        subjects: [
+                            { id: 'math', name: 'الرياضيات', coeff: 7, active: true },
+                            { id: 'physics', name: 'العلوم الفيزيائية', coeff: 6, active: true },
+                            { id: 'arabic', name: 'اللغة العربية وآدابها', coeff: 3, active: true },
+                            { id: 'science', name: 'علوم الطبيعة والحياة', coeff: 2, active: true },
+                            { id: 'philo', name: 'الفلسفة', coeff: 2, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 2, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 2, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 2, active: true },
+                            { id: 'islamic', name: 'العلوم الإسلامية', coeff: 2, active: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '3as_tech': {
+                        name: '3 ثانوي (BAC) — تقني رياضي',
+                        subjects: [
+                            { id: 'tech', name: 'التكنولوجيا (الهندسة)', coeff: 7, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 6, active: true },
+                            { id: 'physics', name: 'العلوم الفيزيائية', coeff: 6, active: true },
+                            { id: 'arabic', name: 'اللغة العربية وآدابها', coeff: 3, active: true },
+                            { id: 'philo', name: 'الفلسفة', coeff: 2, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 2, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 2, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 2, active: true },
+                            { id: 'islamic', name: 'العلوم الإسلامية', coeff: 2, active: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '3as_gestion': {
+                        name: '3 ثانوي (BAC) — تسيير واقتصاد',
+                        subjects: [
+                            { id: 'accounting', name: 'التسيير المحاسبي والمالي', coeff: 6, active: true },
+                            { id: 'economics', name: 'الاقتصاد والمناجمنت', coeff: 5, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 5, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 4, active: true },
+                            { id: 'arabic', name: 'اللغة العربية وآدابها', coeff: 3, active: true },
+                            { id: 'law', name: 'القانون', coeff: 2, active: true },
+                            { id: 'philo', name: 'الفلسفة', coeff: 2, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 2, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 2, active: true },
+                            { id: 'islamic', name: 'العلوم الإسلامية', coeff: 2, active: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '3as_philo': {
+                        name: '3 ثانوي (BAC) — آداب وفلسفة',
+                        subjects: [
+                            { id: 'arabic', name: 'اللغة العربية وآدابها', coeff: 6, active: true },
+                            { id: 'philo', name: 'الفلسفة', coeff: 6, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 4, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 3, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 3, active: true },
+                            { id: 'islamic', name: 'العلوم الإسلامية', coeff: 2, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 2, active: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    },
+                    '3as_lang': {
+                        name: '3 ثانوي (BAC) — لغات أجنبية',
+                        subjects: [
+                            { id: 'arabic', name: 'اللغة العربية وآدابها', coeff: 5, active: true },
+                            { id: 'french', name: 'اللغة الفرنسية', coeff: 5, active: true },
+                            { id: 'english', name: 'اللغة الإنجليزية', coeff: 5, active: true },
+                            { id: 'lang3', name: 'اللغة الأجنبية الثالثة', coeff: 4, active: true },
+                            { id: 'philo', name: 'الفلسفة', coeff: 2, active: true },
+                            { id: 'histgeo', name: 'التاريخ والجغرافيا', coeff: 2, active: true },
+                            { id: 'islamic', name: 'العلوم الإسلامية', coeff: 2, active: true },
+                            { id: 'math', name: 'الرياضيات', coeff: 2, active: true },
+                            { id: 'amazigh', name: 'اللغة الأمازيغية', coeff: 2, active: false, optional: true },
+                            { id: 'sport', name: 'التربية البدنية والرياضية', coeff: 1, active: true, optional: true }
+                        ]
+                    }
+                }
+            }
+        };
+
+        let currentCycle = 'secondary';
+        let currentLevel = '1as_science';
+        let savedGrades = {};
+
+        // تهيئة التطبيق
+        window.onload = () => {
+            initTheme();
+            selectCycle('secondary', '1as_science');
+        };
+
+        // اختيار الطور التعليمي
+        function selectCycle(cycle, defaultLevel = null) {
+            saveCurrentInputs();
+            currentCycle = cycle;
+
+            const cycles = ['primary', 'middle', 'secondary'];
+            const activeIndex = cycles.indexOf(cycle);
+            const indicator = document.getElementById('cycle-indicator');
+            if (indicator && activeIndex !== -1) {
+                // في اتجاه RTL التحرك لليسار يكون بقيمة سالبة
+                indicator.style.transform = `translateX(calc(-${activeIndex * 100}% - ${activeIndex * 6}px))`;
+            }
+
+            cycles.forEach(c => {
+                const btn = document.getElementById(`btn-cycle-${c}`);
+                if (c === cycle) {
+                    btn.className = 'relative z-10 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition-colors duration-300 text-indigo-700 dark:text-white';
+                } else {
+                    btn.className = 'relative z-10 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition-colors duration-300 text-white hover:text-white/80';
+                }
+            });
+
+            const levelSelect = document.getElementById('level-select');
+            levelSelect.innerHTML = '';
+            const levelsObj = curriculumData[cycle].levels;
+
+            Object.keys(levelsObj).forEach(key => {
+                const opt = document.createElement('option');
+                opt.value = key;
+                opt.textContent = levelsObj[key].name;
+                levelSelect.appendChild(opt);
+            });
+
+            const targetLevel = defaultLevel && levelsObj[defaultLevel] ? defaultLevel : Object.keys(levelsObj)[0];
+            levelSelect.value = targetLevel;
+            selectLevel(targetLevel);
+        }
+
+        // اختيار المستوى أو الشعبة
+        function selectLevel(levelKey) {
+            saveCurrentInputs();
+            currentLevel = levelKey;
+
+            const cycleObj = curriculumData[currentCycle];
+            const levelObj = cycleObj.levels[levelKey];
+
+            document.getElementById('official-ref-badge').textContent = cycleObj.ref;
+            document.getElementById('stream-badge').textContent = `${cycleObj.name} — ${levelObj.name}`;
+            document.getElementById('scale-label').textContent = `من ${cycleObj.maxScore}`;
+            document.getElementById('average-scale-text').textContent = `المعدل من ${cycleObj.maxScore}`;
+            document.getElementById('sticky-scale').textContent = `/${cycleObj.maxScore}`;
+
+            if (currentCycle === 'primary') {
+                document.getElementById('formula-desc').textContent = '(التقويم المستمر + الاختبار الفصلي) ÷ 2 — ثم يضرب المعدل في المعامل';
+            } else {
+                document.getElementById('formula-desc').textContent = '(التقويم المستمر + معدل الفروض + الاختبار × 2) ÷ 4 — ثم يضرب المعدل في المعامل';
+            }
+
+            renderOptionalToggles();
+            renderCards();
+        }
+
+        // توليد أزرار المواد الاختيارية بتصميم Chips عصري للهواتف
+        function renderOptionalToggles() {
+            const container = document.getElementById('optional-toggles');
+            container.innerHTML = '';
+
+            const subjects = curriculumData[currentCycle].levels[currentLevel].subjects;
+            const optionalSubs = subjects.filter(s => s.optional);
+
+            optionalSubs.forEach(sub => {
+                let shortName = sub.name;
+                if (sub.id === 'amazigh') shortName = 'الأمازيغية';
+                if (sub.id === 'sport') shortName = 'التربية البدنية';
+                if (sub.id === 'info') shortName = 'المعلوماتية';
+                if (sub.id === 'art') shortName = 'الفنية / الموسيقية';
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => toggleSubject(sub.id, !sub.active);
+                
+                if (sub.active) {
+                    btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition active:scale-95';
+                    btn.innerHTML = `
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                        <span>${shortName}</span>
+                    `;
+                } else {
+                    btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition active:scale-95 border border-slate-200/60 dark:border-slate-700';
+                    btn.innerHTML = `
+                        <svg class="w-3.5 h-3.5 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
+                        <span>${shortName}</span>
+                    `;
+                }
+                container.appendChild(btn);
+            });
+        }
+
+        // تفعيل أو إلغاء مادة اختيارية
+        function toggleSubject(subjectId, isChecked) {
+            saveCurrentInputs();
+            const sub = curriculumData[currentCycle].levels[currentLevel].subjects.find(s => s.id === subjectId);
+            if (sub) {
+                sub.active = isChecked;
+            }
+            renderOptionalToggles();
+            renderCards();
+        }
+
+        // حفظ القيم الحالية
+        function saveCurrentInputs() {
+            const levelObj = curriculumData[currentCycle]?.levels[currentLevel];
+            if (!levelObj) return;
+
+            const storageKey = `${currentCycle}`;
+            if (!savedGrades[storageKey]) savedGrades[storageKey] = {};
+
+            levelObj.subjects.forEach(sub => {
+                if (!sub.active) return;
+                const evalEl = document.getElementById(`${sub.id}-eval`);
+                const examEl = document.getElementById(`${sub.id}-exam`);
+                const test1El = document.getElementById(`${sub.id}-test1`);
+                const test2El = document.getElementById(`${sub.id}-test2`);
+
+                if (evalEl) {
+                    savedGrades[storageKey][sub.id] = {
+                        eval: evalEl.value,
+                        test1: test1El ? test1El.value : '',
+                        test2: test2El ? test2El.value : '',
+                        exam: examEl ? examEl.value : ''
+                    };
+                }
+            });
+        }
+
+        // توليد بطاقات المواد العصرية المتجاوبة مع الهواتف
+        function renderCards() {
+            const container = document.getElementById('subjects-container');
+            container.innerHTML = '';
+
+            const maxScore = curriculumData[currentCycle].maxScore;
+            const subjects = curriculumData[currentCycle].levels[currentLevel].subjects.filter(s => s.active);
+            const storageKey = `${currentCycle}`;
+
+            subjects.forEach((sub, idx) => {
+                const grades = (savedGrades[storageKey] && savedGrades[storageKey][sub.id]) || { eval: '', test1: '', test2: '', exam: '' };
+
+                const card = document.createElement('div');
+                card.style.animationDelay = `${Math.min(idx * 35, 350)}ms`;
+                card.className = 'animate-card-enter bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:border-indigo-300 dark:hover:border-indigo-500/40 transition-colors duration-300';
+
+                const inputsGrid = currentCycle === 'primary'
+                    ? `
+                    <div class="grid grid-cols-2 gap-3 mt-3.5">
+                        <div>
+                            <label for="${sub.id}-eval" class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1 text-center">التقويم المستمر</label>
+                            <input type="number" inputmode="decimal" id="${sub.id}-eval" value="${grades.eval}" min="0" max="${maxScore}" step="0.25" placeholder="0.00"
+                                oninput="validateAndCalc(this)"
+                                class="w-full text-center py-2.5 px-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none font-extrabold text-base text-slate-800 dark:text-white transition">
+                        </div>
+                        <div>
+                            <label for="${sub.id}-exam" class="block text-[11px] font-bold text-indigo-600 dark:text-indigo-400 mb-1 text-center">الاختبار الفصلي</label>
+                            <input type="number" inputmode="decimal" id="${sub.id}-exam" value="${grades.exam}" min="0" max="${maxScore}" step="0.25" placeholder="0.00"
+                                oninput="validateAndCalc(this)"
+                                class="w-full text-center py-2.5 px-2 rounded-2xl bg-indigo-50/50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 focus:bg-white dark:focus:bg-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none font-black text-base text-indigo-900 dark:text-indigo-200 transition">
+                        </div>
+                    </div>
+                    `
+                    : `
+                    <div class="grid grid-cols-4 gap-2 mt-3.5">
+                        <div>
+                            <label for="${sub.id}-eval" class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1 text-center">التقويم</label>
+                            <input type="number" inputmode="decimal" id="${sub.id}-eval" value="${grades.eval}" min="0" max="${maxScore}" step="0.25" placeholder="-"
+                                oninput="validateAndCalc(this)"
+                                class="w-full text-center py-2.5 px-1 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none font-extrabold text-sm sm:text-base text-slate-800 dark:text-white transition">
+                        </div>
+                        <div>
+                            <label for="${sub.id}-test1" class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1 text-center">الفرض 1</label>
+                            <input type="number" inputmode="decimal" id="${sub.id}-test1" value="${grades.test1}" min="0" max="${maxScore}" step="0.25" placeholder="-"
+                                oninput="validateAndCalc(this)"
+                                class="w-full text-center py-2.5 px-1 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none font-extrabold text-sm sm:text-base text-slate-800 dark:text-white transition">
+                        </div>
+                        <div>
+                            <label for="${sub.id}-test2" class="block text-[11px] font-bold text-slate-400 dark:text-slate-500 mb-1 text-center">الفرض 2</label>
+                            <input type="number" inputmode="decimal" id="${sub.id}-test2" value="${grades.test2}" min="0" max="${maxScore}" step="0.25" placeholder="اختياري"
+                                oninput="validateAndCalc(this)"
+                                class="w-full text-center py-2.5 px-1 rounded-2xl bg-slate-50/60 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-800 focus:border-solid focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none font-extrabold text-sm sm:text-base text-slate-700 dark:text-slate-300 placeholder:text-[10px] placeholder:font-normal transition">
+                        </div>
+                        <div>
+                            <label for="${sub.id}-exam" class="block text-[11px] font-bold text-indigo-600 dark:text-indigo-400 mb-1 text-center">الاختبار ×2</label>
+                            <input type="number" inputmode="decimal" id="${sub.id}-exam" value="${grades.exam}" min="0" max="${maxScore}" step="0.25" placeholder="-"
+                                oninput="validateAndCalc(this)"
+                                class="w-full text-center py-2.5 px-1 rounded-2xl bg-indigo-50/50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 focus:bg-white dark:focus:bg-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none font-black text-sm sm:text-base text-indigo-900 dark:text-indigo-200 transition">
+                        </div>
+                    </div>
+                    `;
+
+                card.innerHTML = `
+                    <!-- رأس البطاقة: اسم المادة + المعامل -->
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="font-extrabold text-base text-slate-800 dark:text-slate-100 leading-snug">${sub.name}</h3>
+                        <span class="animate-coeff-pop shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-extrabold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-500/20">
+                            المعامل: ${sub.coeff}
+                        </span>
+                    </div>
+
+                    <!-- حقول إدخال النقاط -->
+                    ${inputsGrid}
+
+                    <!-- تذييل البطاقة: معدل المادة والمجموع -->
+                    <div class="mt-3.5 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-slate-400 dark:text-slate-500 font-bold">معدل المادة:</span>
+                            <span id="${sub.id}-avg" class="px-2.5 py-0.5 rounded-lg font-black text-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">0.00</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-slate-400 dark:text-slate-500 font-bold">المجموع:</span>
+                            <span id="${sub.id}-total" class="font-black text-sm text-indigo-600 dark:text-indigo-400">0.00</span>
+                        </div>
+                    </div>
+                `;
+
+                container.appendChild(card);
+            });
+
+            calculateAll();
+        }
+
+        // التحقق من سقف النقطة
+        function validateAndCalc(input) {
+            const maxScore = curriculumData[currentCycle].maxScore;
+            let val = parseFloat(input.value);
+            if (val > maxScore) {
+                input.value = maxScore;
+                showToast(`أقصى علامة مسموحة في هذا الطور هي ${maxScore}`);
+            } else if (val < 0) {
+                input.value = 0;
+            }
+            calculateAll();
+        }
+
+        // حساب معدل كل مادة والمعدل العام
+        function calculateAll() {
+            const cycleObj = curriculumData[currentCycle];
+            const subjects = cycleObj.levels[currentLevel].subjects.filter(s => s.active);
+            const passScore = cycleObj.passScore;
+
+            let totalCoeff = 0;
+            let grandTotalPoints = 0;
+            let hasAnyInput = false;
+
+            subjects.forEach(sub => {
+                totalCoeff += sub.coeff;
+
+                const evalVal = parseFloat(document.getElementById(`${sub.id}-eval`).value);
+                const examVal = parseFloat(document.getElementById(`${sub.id}-exam`).value);
+
+                let subjectAvg = 0;
+
+                if (currentCycle === 'primary') {
+                    if (!isNaN(evalVal) || !isNaN(examVal)) hasAnyInput = true;
+                    const e = isNaN(evalVal) ? 0 : evalVal;
+                    const ex = isNaN(examVal) ? 0 : examVal;
+                    subjectAvg = (e + ex) / 2;
+                } else {
+                    const test1Val = parseFloat(document.getElementById(`${sub.id}-test1`).value);
+                    const test2Val = parseFloat(document.getElementById(`${sub.id}-test2`).value);
+
+                    if (!isNaN(evalVal) || !isNaN(test1Val) || !isNaN(test2Val) || !isNaN(examVal)) {
+                        hasAnyInput = true;
+                    }
+
+                    const e = isNaN(evalVal) ? 0 : evalVal;
+                    const t1 = isNaN(test1Val) ? 0 : test1Val;
+                    const ex = isNaN(examVal) ? 0 : examVal;
+
+                    let testsAvg = t1;
+                    if (!isNaN(test2Val)) {
+                        testsAvg = (t1 + test2Val) / 2;
+                    }
+                    subjectAvg = (e + testsAvg + (ex * 2)) / 4;
+                }
+
+                const subjectTotal = subjectAvg * sub.coeff;
+                grandTotalPoints += subjectTotal;
+
+                const avgCell = document.getElementById(`${sub.id}-avg`);
+                const totalCell = document.getElementById(`${sub.id}-total`);
+
+                avgCell.textContent = subjectAvg.toFixed(2);
+                totalCell.textContent = subjectTotal.toFixed(2);
+
+                if (subjectAvg >= passScore) {
+                    avgCell.className = 'px-2.5 py-0.5 rounded-lg font-black text-sm bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300';
+                } else if (subjectAvg > 0) {
+            const totalCoeffEl = document.getElementById('total-coeff');
+            if (totalCoeffEl.textContent !== String(totalCoeff)) {
+                totalCoeffEl.textContent = totalCoeff;
+                totalCoeffEl.classList.remove('animate-coeff-pop');
+                void totalCoeffEl.offsetWidth;
+                totalCoeffEl.classList.add('animate-coeff-pop');
+            }
+            document.getElementById('total-points').textContent = grandTotalPoints.toFixed(2);
+
+            const finalAverage = totalCoeff > 0 ? (grandTotalPoints / totalCoeff) : 0;
+            updateResultCard(finalAverage, hasAnyInput);
+        }
+
+        // تحديث بطاقة النتيجة النهائية والشريط العائم للهواتف
+        function updateResultCard(avg, hasAnyInput) {
+            const avgEl = document.getElementById('final-average');
+            const mentionEl = document.getElementById('mention-text');
+            const cardEl = document.getElementById('result-card');
+            const boxEl = document.getElementById('average-box');
+            
+            // عناصر الشريط السفلي للهواتف
+            const stickyAvgEl = document.getElementById('sticky-average');
+            const stickyMentionEl = document.getElementById('sticky-mention');
+            const stickyDotEl = document.getElementById('sticky-dot');
+
+            const maxScore = curriculumData[currentCycle].maxScore;
+            const formattedAvg = avg.toFixed(2);
+
+            avgEl.textContent = formattedAvg;
+            stickyAvgEl.textContent = formattedAvg;
+
+            if (!hasAnyInput) {
+                mentionEl.textContent = 'أدخل نقاطك في البطاقات أعلاه لحساب المعدل';
+                mentionEl.className = 'text-slate-500 dark:text-slate-400 font-medium text-sm mt-1';
+                cardEl.className = 'mt-6 rounded-3xl p-6 sm:p-8 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 shadow-lg transition-all duration-300 flex flex-col sm:flex-row items-center justify-between gap-5';
+                boxEl.className = 'px-8 py-4 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center min-w-[175px] w-full sm:w-auto';
+                avgEl.className = 'text-4xl sm:text-5xl font-black text-slate-800 dark:text-white tracking-tight';
+                
+                stickyMentionEl.textContent = 'في انتظار إدخال النقاط...';
+                stickyDotEl.className = 'w-3 h-3 rounded-full bg-slate-400 animate-pulse';
+                return;
+            }
+
+            const ratio = avg / maxScore;
+
+            if (ratio >= 0.8) {
+                mentionEl.textContent = 'التقدير: امتياز! نتائج رائعة ومشرفة جداً 🌟';
+                mentionEl.className = 'text-emerald-600 dark:text-emerald-400 font-bold text-sm mt-1';
+                cardEl.className = 'mt-6 rounded-3xl p-6 sm:p-8 bg-gradient-to-l from-emerald-50 to-white dark:from-emerald-950/40 dark:to-slate-900 border-2 border-emerald-400 dark:border-emerald-500/50 shadow-lg transition-all duration-300 flex flex-col sm:flex-row items-center justify-between gap-5';
+                boxEl.className = 'px-8 py-4 rounded-2xl bg-emerald-600 text-white text-center min-w-[175px] w-full sm:w-auto shadow-md';
+                avgEl.className = 'text-4xl sm:text-5xl font-black text-white tracking-tight';
+                
+                stickyMentionEl.textContent = 'امتياز 🌟';
+                stickyDotEl.className = 'w-3 h-3 rounded-full bg-emerald-500';
+            } else if (ratio >= 0.7) {
+                mentionEl.textContent = 'التقدير: جيد جداً! واصل هذا التألق 👏';
+                mentionEl.className = 'text-teal-600 dark:text-teal-400 font-bold text-sm mt-1';
+                cardEl.className = 'mt-6 rounded-3xl p-6 sm:p-8 bg-gradient-to-l from-teal-50 to-white dark:from-teal-950/40 dark:to-slate-900 border-2 border-teal-400 dark:border-teal-500/50 shadow-lg transition-all duration-300 flex flex-col sm:flex-row items-center justify-between gap-5';
+                boxEl.className = 'px-8 py-4 rounded-2xl bg-teal-600 text-white text-center min-w-[175px] w-full sm:w-auto shadow-md';
+                avgEl.className = 'text-4xl sm:text-5xl font-black text-white tracking-tight';
+                
+                stickyMentionEl.textContent = 'جيد جداً 👏';
+                stickyDotEl.className = 'w-3 h-3 rounded-full bg-teal-500';
+            } else if (ratio >= 0.6) {
+                mentionEl.textContent = 'التقدير: جيد! أداء مستقر وموفق 👍';
+                mentionEl.className = 'text-blue-600 dark:text-blue-400 font-bold text-sm mt-1';
+                cardEl.className = 'mt-6 rounded-3xl p-6 sm:p-8 bg-gradient-to-l from-blue-50 to-white dark:from-blue-950/40 dark:to-slate-900 border-2 border-blue-400 dark:border-blue-500/50 shadow-lg transition-all duration-300 flex flex-col sm:flex-row items-center justify-between gap-5';
+                boxEl.className = 'px-8 py-4 rounded-2xl bg-blue-600 text-white text-center min-w-[175px] w-full sm:w-auto shadow-md';
+                avgEl.className = 'text-4xl sm:text-5xl font-black text-white tracking-tight';
+                
+                stickyMentionEl.textContent = 'جيد 👍';
+                stickyDotEl.className = 'w-3 h-3 rounded-full bg-blue-500';
+            } else if (ratio >= 0.5) {
+                mentionEl.textContent = 'التقدير: مقبول (ناجح)! يمكنك تحقيق الأفضل 💪';
+                mentionEl.className = 'text-indigo-600 dark:text-indigo-400 font-bold text-sm mt-1';
+                cardEl.className = 'mt-6 rounded-3xl p-6 sm:p-8 bg-gradient-to-l from-indigo-50 to-white dark:from-indigo-950/40 dark:to-slate-900 border-2 border-indigo-400 dark:border-indigo-500/50 shadow-lg transition-all duration-300 flex flex-col sm:flex-row items-center justify-between gap-5';
+                boxEl.className = 'px-8 py-4 rounded-2xl bg-indigo-600 text-white text-center min-w-[175px] w-full sm:w-auto shadow-md';
+                avgEl.className = 'text-4xl sm:text-5xl font-black text-white tracking-tight';
+                
+                stickyMentionEl.textContent = 'مقبول (ناجح) 💪';
+                stickyDotEl.className = 'w-3 h-3 rounded-full bg-indigo-500';
+            } else {
+                mentionEl.textContent = 'التقدير: دون المعدل — يحتاج إلى مزيد من الاجتهاد 📚';
+                mentionEl.className = 'text-rose-600 dark:text-rose-400 font-bold text-sm mt-1';
+                cardEl.className = 'mt-6 rounded-3xl p-6 sm:p-8 bg-gradient-to-l from-rose-50 to-white dark:from-rose-950/40 dark:to-slate-900 border-2 border-rose-400 dark:border-rose-500/50 shadow-lg transition-all duration-300 flex flex-col sm:flex-row items-center justify-between gap-5';
+                boxEl.className = 'px-8 py-4 rounded-2xl bg-rose-600 text-white text-center min-w-[175px] w-full sm:w-auto shadow-md';
+                avgEl.className = 'text-4xl sm:text-5xl font-black text-white tracking-tight';
+                
+                stickyMentionEl.textContent = 'دون المعدل 📚';
+                stickyDotEl.className = 'w-3 h-3 rounded-full bg-rose-500';
+            }
+        }
+
+        // التمرير السلس لبطاقة النتيجة عند الضغط على الشريط السفلي في الهاتف
+        function scrollToResult() {
+            document.getElementById('result-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        // مسح نقاط الطور الحالي
+        function resetAll() {
+            savedGrades[currentCycle] = {};
+            renderCards();
+            showToast('تم مسح جميع النقاط');
+        }
+
+        // ملء بيانات تجريبية
+        function fillDemoData() {
+            const maxScore = curriculumData[currentCycle].maxScore;
+            const subjects = curriculumData[currentCycle].levels[currentLevel].subjects.filter(s => s.active);
+            if (!savedGrades[currentCycle]) savedGrades[currentCycle] = {};
+
+            subjects.forEach(sub => {
+                const rand = () => maxScore === 10
+                    ? (Math.floor(Math.random() * 14) + 24) / 4
+                    : (Math.floor(Math.random() * 15) + 22) / 2;
+
+                savedGrades[currentCycle][sub.id] = {
+                    eval: rand(),
+                    test1: rand(),
+                    test2: '',
+                    exam: rand()
+                };
+            });
+            renderCards();
+            showToast('تم إدخال نقاط تجريبية للمعاينة');
+        }
+
+        // نسخ النتيجة إلى الحافظة
+        function copyResult() {
+            const cycleObj = curriculumData[currentCycle];
+            const levelName = cycleObj.levels[currentLevel].name;
+            const avg = document.getElementById('final-average').textContent;
+            const total = document.getElementById('total-points').textContent;
+            const coeff = document.getElementById('total-coeff').textContent;
+
+            const textToCopy = `📊 نتيجة المعدل الفصلي (${cycleObj.name} - ${levelName}):\n✅ المعدل: ${avg} / ${cycleObj.maxScore}\n📌 المجموع: ${total} (مجموع المعاملات: ${coeff})`;
+
+            const tempTextarea = document.createElement('textarea');
+            tempTextarea.value = textToCopy;
+            document.body.appendChild(tempTextarea);
+            tempTextarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempTextarea);
+
+            showToast('تم نسخ النتيجة إلى الحافظة!');
+        }
+
+        // إظهار إشعار منبثق
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = message;
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            toast.classList.add('opacity-100');
+
+            setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 2500);
+        }
+    </script>
+</body>
+</html>

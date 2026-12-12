@@ -1,0 +1,6 @@
+{
+  "name": "حاسبة المعدلات",
+  "description": "حاسبة المعدلات المدرسية الجزائرية للأطوار الثلاثة (الابتدائي، المتوسط، الثانوي) وفق المعاملات الرسمية لوزارة التربية الوطنية",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
