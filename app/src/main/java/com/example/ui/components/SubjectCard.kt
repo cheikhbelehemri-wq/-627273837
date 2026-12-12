@@ -1,16 +1,7 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,9 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -60,7 +49,6 @@ import com.example.data.GradeCalculatorLogic
 import com.example.ui.GradeField
 import com.example.ui.SubjectCardUiState
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 
 @Composable
 fun SubjectCard(
@@ -72,91 +60,38 @@ fun SubjectCard(
   onGradeChange: (subjectId: String, field: GradeField, value: String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  var appeared by remember(item.definition.id, cycle) { mutableStateOf(false) }
-  LaunchedEffect(item.definition.id, cycle) {
-    delay((index * 28L).coerceAtMost(240L))
-    appeared = true
-  }
+  val statusColor =
+    when {
+      item.hasInput && item.isPassing -> MaterialTheme.colorScheme.secondary
+      item.hasInput && !item.isPassing -> MaterialTheme.colorScheme.error
+      else -> MaterialTheme.colorScheme.outlineVariant
+    }
 
-  val enterProgress by
-    animateFloatAsState(
-      targetValue = if (appeared) 1f else 0f,
-      animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-      label = "card_enter_progress",
-    )
+  val avgBadgeBg =
+    when {
+      item.hasInput && item.isPassing -> MaterialTheme.colorScheme.secondaryContainer
+      item.hasInput && !item.isPassing -> MaterialTheme.colorScheme.errorContainer
+      else -> MaterialTheme.colorScheme.surfaceVariant
+    }
 
-  val animatedAvg by
-    animateFloatAsState(
-      targetValue = item.average.toFloat(),
-      animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-      label = "subject_avg_anim",
-    )
-  val animatedTotal by
-    animateFloatAsState(
-      targetValue = item.totalPoints.toFloat(),
-      animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-      label = "subject_total_anim",
-    )
+  val avgBadgeText =
+    when {
+      item.hasInput && item.isPassing -> MaterialTheme.colorScheme.secondary
+      item.hasInput && !item.isPassing -> MaterialTheme.colorScheme.error
+      else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
-  val statusColor by
-    animateColorAsState(
-      targetValue =
-        when {
-          item.hasInput && item.isPassing -> MaterialTheme.colorScheme.secondary
-          item.hasInput && !item.isPassing -> MaterialTheme.colorScheme.error
-          else -> MaterialTheme.colorScheme.outlineVariant
-        },
-      animationSpec = tween(260),
-      label = "subject_status_color",
-    )
-
-  val avgBadgeBg by
-    animateColorAsState(
-      targetValue =
-        when {
-          item.hasInput && item.isPassing -> MaterialTheme.colorScheme.secondaryContainer
-          item.hasInput && !item.isPassing -> MaterialTheme.colorScheme.errorContainer
-          else -> MaterialTheme.colorScheme.surfaceVariant
-        },
-      animationSpec = tween(240),
-      label = "avg_badge_bg",
-    )
-  val avgBadgeText by
-    animateColorAsState(
-      targetValue =
-        when {
-          item.hasInput && item.isPassing -> MaterialTheme.colorScheme.secondary
-          item.hasInput && !item.isPassing -> MaterialTheme.colorScheme.error
-          else -> MaterialTheme.colorScheme.onSurfaceVariant
-        },
-      animationSpec = tween(240),
-      label = "avg_badge_text",
-    )
-
-  val progressFraction by
-    animateFloatAsState(
-      targetValue =
-        if (item.hasInput && cycle.maxScore > 0) {
-          (item.average / cycle.maxScore).toFloat().coerceIn(0f, 1f)
-        } else {
-          0f
-        },
-      animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow),
-      label = "subject_progress",
-    )
+  val progressFraction =
+    if (item.hasInput && cycle.maxScore > 0) {
+      (item.average / cycle.maxScore).toFloat().coerceIn(0f, 1f)
+    } else {
+      0f
+    }
 
   Surface(
     modifier =
       modifier
         .fillMaxWidth()
-        .graphicsLayer {
-          alpha = enterProgress
-          translationY = (1f - enterProgress) * 24f
-          val s = 0.97f + (0.03f * enterProgress)
-          scaleX = s
-          scaleY = s
-        }
-        .animateContentSize()
         .testTag("subject_card_${item.definition.id}"),
     shape = RoundedCornerShape(22.dp),
     color = MaterialTheme.colorScheme.surface,
@@ -200,13 +135,9 @@ fun SubjectCard(
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
-            AnimatedVisibility(
-              visible = item.hasInput,
-              enter = fadeIn(tween(180)),
-              exit = fadeOut(tween(140)),
-            ) {
+            if (item.hasInput) {
               Text(
-                text = "${stringResource(R.string.subject_total_label)} ${GradeCalculatorLogic.formatScore(animatedTotal.toDouble())}",
+                text = "${stringResource(R.string.subject_total_label)} ${GradeCalculatorLogic.formatScore(item.totalPoints)}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -241,7 +172,7 @@ fun SubjectCard(
                 .padding(horizontal = 10.dp, vertical = 4.dp),
           ) {
             Text(
-              text = GradeCalculatorLogic.formatScore(animatedAvg.toDouble()),
+              text = GradeCalculatorLogic.formatScore(item.average),
               style = MaterialTheme.typography.labelLarge,
               fontWeight = FontWeight.Black,
               color = avgBadgeText,
@@ -362,12 +293,7 @@ fun SubjectCard(
               .fillMaxWidth(progressFraction)
               .fillMaxHeight()
               .clip(CircleShape)
-              .background(
-                brush =
-                  Brush.horizontalGradient(
-                    colors = listOf(statusColor.copy(alpha = 0.7f), statusColor),
-                  ),
-              ),
+              .background(statusColor),
         )
       }
     }
@@ -399,30 +325,20 @@ private fun GradeInputPill(
     }
   }
 
-  val containerColor by
-    animateColorAsState(
-      targetValue =
-        when {
-          isFocused -> MaterialTheme.colorScheme.surface
-          isHighlighted -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-          isOptional -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-          else -> MaterialTheme.colorScheme.surfaceVariant
-        },
-      animationSpec = tween(160),
-      label = "input_bg",
-    )
+  val containerColor =
+    when {
+      isFocused -> MaterialTheme.colorScheme.surface
+      isHighlighted -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+      isOptional -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+      else -> MaterialTheme.colorScheme.surfaceVariant
+    }
 
-  val focusRingColor by
-    animateColorAsState(
-      targetValue =
-        when {
-          isFocused -> MaterialTheme.colorScheme.primary
-          isHighlighted -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-          else -> MaterialTheme.colorScheme.outline.copy(alpha = 0f)
-        },
-      animationSpec = tween(160),
-      label = "input_ring",
-    )
+  val focusRingColor =
+    when {
+      isFocused -> MaterialTheme.colorScheme.primary
+      isHighlighted -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+      else -> MaterialTheme.colorScheme.outline.copy(alpha = 0f)
+    }
 
   Column(
     modifier = modifier.offset { IntOffset(shakeOffset.value.roundToInt(), 0) },

@@ -1,8 +1,11 @@
 package com.example.ui
 
 import android.app.Application
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import com.example.data.AcademicLevel
 import com.example.data.CurriculumRepository
 import com.example.data.EducationCycle
@@ -28,12 +31,14 @@ enum class GradeField {
   EXAM,
 }
 
+@Immutable
 data class OptionalToggleItem(
   val id: String,
   val label: String,
   val isActive: Boolean,
 )
 
+@Immutable
 data class SubjectCardUiState(
   val definition: SubjectDefinition,
   val input: SubjectGradeInput,
@@ -43,6 +48,7 @@ data class SubjectCardUiState(
   val hasInput: Boolean,
 )
 
+@Immutable
 data class CalculatorUiState(
   val isLoaded: Boolean = false,
   val darkThemeOverride: Boolean? = null,
@@ -79,6 +85,7 @@ class GradeCalculatorViewModel(application: Application) : AndroidViewModel(appl
 
   private var persisted = PersistedCalculatorData()
   private var hasLoaded = false
+  private var saveGradesJob: Job? = null
   private val _uiState = MutableStateFlow(computeState())
   val uiState: StateFlow<CalculatorUiState> = _uiState.asStateFlow()
 
@@ -245,7 +252,12 @@ class GradeCalculatorViewModel(application: Application) : AndroidViewModel(appl
     val updatedAllGrades = persisted.savedGrades.toMutableMap().apply { put(key, currentLevelGrades) }
     persisted = persisted.copy(savedGrades = updatedAllGrades)
     _uiState.value = computeState()
-    viewModelScope.launch { repository.saveGrades(updatedAllGrades) }
+    saveGradesJob?.cancel()
+    saveGradesJob =
+      viewModelScope.launch {
+        delay(300)
+        repository.saveGrades(updatedAllGrades)
+      }
   }
 
   fun fillDemoData() {

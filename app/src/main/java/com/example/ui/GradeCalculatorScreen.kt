@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.components.DeveloperContactCard
 import com.example.ui.components.FinalResultCard
 import com.example.ui.components.FormulaAndOptionalCard
 import com.example.ui.components.HeaderSection
@@ -63,6 +65,9 @@ import com.example.ui.components.SubjectCard
 import com.example.ui.components.SubjectPerformanceChartCard
 import com.example.ui.components.TotalsSummaryCard
 import kotlinx.coroutines.launch
+
+private const val DEVELOPER_INSTAGRAM_URL =
+  "https://www.instagram.com/xei5h?cnvx=MXdoeGVuYXBicndqNA=="
 
 @Composable
 fun GradeCalculatorScreen(
@@ -176,7 +181,7 @@ fun GradeCalculatorScreen(
             coroutineScope.launch {
               val targetIdx =
                 listState.layoutInfo.totalItemsCount.let { total ->
-                  if (total >= 3) total - 3 else 0
+                  if (total >= 4) total - 4 else 0
                 }
               listState.animateScrollToItem(targetIdx)
             }
@@ -200,7 +205,7 @@ fun GradeCalculatorScreen(
         contentPadding = PaddingValues(bottom = 104.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
-        item(key = "header") {
+        item(key = "header", contentType = "header") {
           HeaderSection(
             isDark = isDark,
             currentCycle = uiState.currentCycle,
@@ -212,7 +217,7 @@ fun GradeCalculatorScreen(
           )
         }
 
-        item(key = "formula_card") {
+        item(key = "formula_card", contentType = "formula_card") {
           Box(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp),
             contentAlignment = Alignment.Center,
@@ -226,7 +231,7 @@ fun GradeCalculatorScreen(
           }
         }
 
-        item(key = "quick_actions") {
+        item(key = "quick_actions", contentType = "quick_actions") {
           Box(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 14.dp),
             contentAlignment = Alignment.Center,
@@ -244,6 +249,7 @@ fun GradeCalculatorScreen(
         itemsIndexed(
           items = subjectRows,
           key = { _, row -> row.joinToString("_") { "${uiState.currentCycle.key}_${uiState.currentLevel.id}_${it.definition.id}" } },
+          contentType = { _, _ -> "subject_row" },
         ) { rowIndex, rowItems ->
           Row(
             modifier =
@@ -251,8 +257,7 @@ fun GradeCalculatorScreen(
                 .fillMaxWidth()
                 .widthIn(max = 960.dp)
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 11.dp)
-                .animateItem(),
+                .padding(bottom = 11.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
           ) {
             rowItems.forEachIndexed { colIndex, cardItem ->
@@ -273,7 +278,7 @@ fun GradeCalculatorScreen(
           }
         }
 
-        item(key = "totals_summary") {
+        item(key = "totals_summary", contentType = "totals_summary") {
           Box(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 6.dp),
             contentAlignment = Alignment.Center,
@@ -288,7 +293,7 @@ fun GradeCalculatorScreen(
           }
         }
 
-        item(key = "final_result_card") {
+        item(key = "final_result_card", contentType = "final_result_card") {
           Box(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp),
             contentAlignment = Alignment.Center,
@@ -305,7 +310,7 @@ fun GradeCalculatorScreen(
           }
         }
 
-        item(key = "performance_chart") {
+        item(key = "performance_chart", contentType = "performance_chart") {
           Box(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp),
             contentAlignment = Alignment.Center,
@@ -319,14 +324,44 @@ fun GradeCalculatorScreen(
           }
         }
 
-        item(key = "footer") {
+        item(key = "developer_contact", contentType = "developer_contact") {
+          Box(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            DeveloperContactCard(
+              onOpenInstagram = {
+                val opened =
+                  runCatching {
+                    val intent =
+                      Intent(Intent.ACTION_VIEW, Uri.parse(DEVELOPER_INSTAGRAM_URL)).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                      }
+                    context.startActivity(intent)
+                  }.isSuccess
+                if (!opened) {
+                  coroutineScope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(
+                      message = context.getString(R.string.toast_open_link_error),
+                      duration = SnackbarDuration.Short,
+                    )
+                  }
+                }
+              },
+              modifier = Modifier.widthIn(max = 960.dp),
+            )
+          }
+        }
+
+        item(key = "footer", contentType = "footer") {
           Column(
             modifier =
               Modifier
                 .fillMaxWidth()
                 .widthIn(max = 960.dp)
                 .padding(horizontal = 20.dp)
-                .padding(top = 22.dp, bottom = 12.dp)
+                .padding(top = 20.dp, bottom = 12.dp)
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {

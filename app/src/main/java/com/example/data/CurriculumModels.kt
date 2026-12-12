@@ -1,5 +1,8 @@
 package com.example.data
 
+import androidx.compose.runtime.Immutable
+
+@Immutable
 enum class EducationCycle(
   val key: String,
   val displayName: String,
@@ -43,6 +46,7 @@ enum class EducationCycle(
   }
 }
 
+@Immutable
 data class SubjectDefinition(
   val id: String,
   val name: String,
@@ -61,12 +65,14 @@ data class SubjectDefinition(
       }
 }
 
+@Immutable
 data class AcademicLevel(
   val id: String,
   val name: String,
   val subjects: List<SubjectDefinition>,
 )
 
+@Immutable
 data class SubjectGradeInput(
   val eval: String = "",
   val test1: String = "",
