@@ -49,4 +49,11 @@
     <string name="btn_open_instagram">إنستغرام</string>
     <string name="cd_instagram_contact">حساب المطور على إنستغرام</string>
     <string name="toast_open_link_error">تعذر فتح الرابط، تأكد من وجود متصفح أو تطبيق إنستغرام</string>
+    <string name="insights_section_title">تحليل وملاحظات المعدل</string>
+    <string name="insights_passing_count_format">%1$d ناجحة</string>
+    <string name="insights_failing_count_format">%1$d دون المعدل</string>
+    <string name="insights_missing_count_format">%1$d فارغة</string>
+    <string name="insights_weak_subjects_label">مواد تؤثر على المعدل:</string>
+    <string name="insights_strongest_subject_label">أفضل مادة:</string>
+    <string name="sticky_live_scale_format">المعدل المباشر • من %1$d</string>
 </resources>

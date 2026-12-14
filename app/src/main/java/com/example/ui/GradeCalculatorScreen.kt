@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,6 +38,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -68,6 +69,15 @@ import kotlinx.coroutines.launch
 
 private const val DEVELOPER_INSTAGRAM_URL =
   "https://www.instagram.com/xei5h?cnvx=MXdoeGVuYXBicndqNA=="
+
+private val SnackbarShape = RoundedCornerShape(16.dp)
+private val MaxContentWidth = 960.dp
+
+@Immutable
+private data class SubjectRowUi(
+  val key: String,
+  val items: List<SubjectCardUiState>,
+)
 
 @Composable
 fun GradeCalculatorScreen(
@@ -131,6 +141,54 @@ fun GradeCalculatorScreen(
     }
   }
 
+  val onToggleTheme = remember(viewModel, isDark) { { viewModel.toggleTheme(isDark) } }
+  val onSelectCycle = remember(viewModel) { viewModel::selectCycle }
+  val onSelectLevel = remember(viewModel) { viewModel::selectLevel }
+  val onToggleOptional = remember(viewModel) { viewModel::toggleOptionalSubject }
+  val onFillDemo = remember(viewModel) { viewModel::fillDemoData }
+  val onResetAll = remember(viewModel) { viewModel::resetAll }
+  val onCopyResult = remember(viewModel) { viewModel::copyResult }
+  val onShareResult = remember(viewModel) { viewModel::shareResult }
+  val onGradeChange = remember(viewModel) { viewModel::updateGrade }
+
+  val onScrollToResult =
+    remember(listState, coroutineScope) {
+      {
+        coroutineScope.launch {
+          val targetIdx =
+            listState.layoutInfo.totalItemsCount.let { total ->
+              if (total >= 4) total - 4 else 0
+            }
+          listState.animateScrollToItem(targetIdx)
+        }
+        Unit
+      }
+    }
+
+  val onOpenInstagram =
+    remember(context, coroutineScope, snackbarHostState) {
+      {
+        val opened =
+          runCatching {
+            val intent =
+              Intent(Intent.ACTION_VIEW, Uri.parse(DEVELOPER_INSTAGRAM_URL)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              }
+            context.startActivity(intent)
+          }.isSuccess
+        if (!opened) {
+          coroutineScope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(
+              message = context.getString(R.string.toast_open_link_error),
+              duration = SnackbarDuration.Short,
+            )
+          }
+        }
+        Unit
+      }
+    }
+
   Scaffold(
     modifier = modifier.fillMaxSize(),
     containerColor = MaterialTheme.colorScheme.background,
@@ -142,10 +200,10 @@ fun GradeCalculatorScreen(
           Modifier
             .navigationBarsPadding()
             .imePadding()
-            .padding(bottom = if (!isResultVisible) 76.dp else 12.dp, start = 16.dp, end = 16.dp),
+            .padding(bottom = if (!isResultVisible) 78.dp else 12.dp, start = 16.dp, end = 16.dp),
       ) { data ->
         Snackbar(
-          shape = RoundedCornerShape(16.dp),
+          shape = SnackbarShape,
           containerColor = MaterialTheme.colorScheme.onSurface,
           contentColor = MaterialTheme.colorScheme.surface,
         ) {
@@ -173,36 +231,46 @@ fun GradeCalculatorScreen(
         exit = fadeOut() + slideOutVertically { it },
       ) {
         StickyLiveResultBar(
-          finalAverage = uiState.finalAverage,
-          maxScore = uiState.currentCycle.maxScore.toInt(),
+          formattedFinalAverage = uiState.formattedFinalAverage,
+          ratioFloat = uiState.gradeInsights.ratioFloat,
+          percentageText = uiState.gradeInsights.percentageText,
+          maxScoreInt = uiState.maxScoreInt,
           mentionTier = uiState.mentionTier,
           hasAnyInput = uiState.hasAnyInput,
-          onClick = {
-            coroutineScope.launch {
-              val targetIdx =
-                listState.layoutInfo.totalItemsCount.let { total ->
-                  if (total >= 4) total - 4 else 0
-                }
-              listState.animateScrollToItem(targetIdx)
-            }
-          },
+          onClick = onScrollToResult,
         )
       }
     },
   ) { innerPadding ->
+    // Do NOT apply imePadding() outside BoxWithConstraints so keyboard animation never triggers subcomposition
     BoxWithConstraints(
-      modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding(),
+      modifier = Modifier.fillMaxSize().padding(innerPadding),
     ) {
       val isWide = maxWidth >= 640.dp
+      val scopePrefix = "${uiState.currentCycle.key}_${uiState.currentLevel.id}"
       val subjectRows =
-        remember(uiState.activeSubjects, isWide) {
-          if (isWide) uiState.activeSubjects.chunked(2) else uiState.activeSubjects.map { listOf(it) }
+        remember(uiState.activeSubjects, isWide, scopePrefix) {
+          if (isWide) {
+            uiState.activeSubjects.chunked(2).map { pair ->
+              SubjectRowUi(
+                key = "${scopePrefix}_${pair.joinToString("_") { it.definition.id }}",
+                items = pair,
+              )
+            }
+          } else {
+            uiState.activeSubjects.map { card ->
+              SubjectRowUi(
+                key = "${scopePrefix}_${card.definition.id}",
+                items = listOf(card),
+              )
+            }
+          }
         }
 
       LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 104.dp),
+        modifier = Modifier.fillMaxSize().imePadding(),
+        contentPadding = PaddingValues(bottom = 108.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
         item(key = "header", contentType = "header") {
@@ -211,9 +279,9 @@ fun GradeCalculatorScreen(
             currentCycle = uiState.currentCycle,
             currentLevel = uiState.currentLevel,
             availableLevels = uiState.availableLevels,
-            onToggleTheme = { viewModel.toggleTheme(isDark) },
-            onSelectCycle = viewModel::selectCycle,
-            onSelectLevel = viewModel::selectLevel,
+            onToggleTheme = onToggleTheme,
+            onSelectCycle = onSelectCycle,
+            onSelectLevel = onSelectLevel,
           )
         }
 
@@ -224,9 +292,11 @@ fun GradeCalculatorScreen(
           ) {
             FormulaAndOptionalCard(
               cycle = uiState.currentCycle,
+              maxScoreInt = uiState.maxScoreInt,
               optionalToggles = uiState.optionalToggles,
-              onToggleOptional = viewModel::toggleOptionalSubject,
-              modifier = Modifier.widthIn(max = 960.dp),
+              activeOptionalsCount = uiState.activeOptionalsCount,
+              onToggleOptional = onToggleOptional,
+              modifier = Modifier.widthIn(max = MaxContentWidth),
             )
           }
         }
@@ -237,43 +307,60 @@ fun GradeCalculatorScreen(
             contentAlignment = Alignment.Center,
           ) {
             QuickActionsRow(
-              onFillDemo = viewModel::fillDemoData,
-              onResetAll = viewModel::resetAll,
-              onCopyResult = viewModel::copyResult,
-              onShareResult = viewModel::shareResult,
-              modifier = Modifier.widthIn(max = 960.dp),
+              onFillDemo = onFillDemo,
+              onResetAll = onResetAll,
+              onCopyResult = onCopyResult,
+              onShareResult = onShareResult,
+              modifier = Modifier.widthIn(max = MaxContentWidth),
             )
           }
         }
 
-        itemsIndexed(
+        items(
           items = subjectRows,
-          key = { _, row -> row.joinToString("_") { "${uiState.currentCycle.key}_${uiState.currentLevel.id}_${it.definition.id}" } },
-          contentType = { _, _ -> "subject_row" },
-        ) { rowIndex, rowItems ->
-          Row(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .widthIn(max = 960.dp)
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 11.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-          ) {
-            rowItems.forEachIndexed { colIndex, cardItem ->
-              val flatIndex = if (isWide) rowIndex * 2 + colIndex else rowIndex
-              SubjectCard(
-                item = cardItem,
-                index = flatIndex,
-                cycle = uiState.currentCycle,
-                shakeTrigger = shakeTarget,
-                shakeSequence = shakeSequence,
-                onGradeChange = viewModel::updateGrade,
-                modifier = Modifier.weight(1f),
-              )
-            }
-            if (isWide && rowItems.size == 1) {
-              Spacer(modifier = Modifier.weight(1f))
+          key = { it.key },
+          contentType = { "subject_row" },
+        ) { row ->
+          if (row.items.size == 1 && !isWide) {
+            val cardItem = row.items[0]
+            val isShakeTarget = shakeTarget?.first == cardItem.definition.id
+            SubjectCard(
+              item = cardItem,
+              cycle = uiState.currentCycle,
+              shakeField = if (isShakeTarget) shakeTarget?.second else null,
+              shakeSequence = if (isShakeTarget) shakeSequence else 0,
+              onGradeChange = onGradeChange,
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .widthIn(max = MaxContentWidth)
+                  .padding(horizontal = 16.dp)
+                  .padding(bottom = 11.dp),
+            )
+          } else {
+            Row(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .widthIn(max = MaxContentWidth)
+                  .padding(horizontal = 16.dp)
+                  .padding(bottom = 11.dp),
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              row.items.forEach { cardItem ->
+                val isShakeTarget = shakeTarget?.first == cardItem.definition.id
+                SubjectCard(
+                  item = cardItem,
+                  cycle = uiState.currentCycle,
+                  shakeField = if (isShakeTarget) shakeTarget?.second else null,
+                  shakeSequence = if (isShakeTarget) shakeSequence else 0,
+                  onGradeChange = onGradeChange,
+                  modifier = Modifier.weight(1f),
+                )
+              }
+              if (isWide && row.items.size == 1) {
+                Spacer(modifier = Modifier.weight(1f))
+              }
             }
           }
         }
@@ -285,10 +372,10 @@ fun GradeCalculatorScreen(
           ) {
             TotalsSummaryCard(
               totalCoeff = uiState.totalCoeff,
-              totalPoints = uiState.totalPoints,
+              formattedTotalPoints = uiState.formattedTotalPoints,
               enteredCount = uiState.enteredSubjectsCount,
               totalSubjectsCount = uiState.activeSubjects.size,
-              modifier = Modifier.widthIn(max = 960.dp),
+              modifier = Modifier.widthIn(max = MaxContentWidth),
             )
           }
         }
@@ -301,11 +388,13 @@ fun GradeCalculatorScreen(
             FinalResultCard(
               cycle = uiState.currentCycle,
               levelName = uiState.currentLevel.name,
-              finalAverage = uiState.finalAverage,
+              maxScoreInt = uiState.maxScoreInt,
+              formattedFinalAverage = uiState.formattedFinalAverage,
               mentionTier = uiState.mentionTier,
+              gradeInsights = uiState.gradeInsights,
               hasAnyInput = uiState.hasAnyInput,
               isDark = isDark,
-              modifier = Modifier.widthIn(max = 960.dp),
+              modifier = Modifier.widthIn(max = MaxContentWidth),
             )
           }
         }
@@ -316,10 +405,9 @@ fun GradeCalculatorScreen(
             contentAlignment = Alignment.Center,
           ) {
             SubjectPerformanceChartCard(
-              subjects = uiState.activeSubjects,
-              cycle = uiState.currentCycle,
+              enteredSubjects = uiState.enteredSubjects,
               hasAnyInput = uiState.hasAnyInput,
-              modifier = Modifier.widthIn(max = 960.dp),
+              modifier = Modifier.widthIn(max = MaxContentWidth),
             )
           }
         }
@@ -330,26 +418,8 @@ fun GradeCalculatorScreen(
             contentAlignment = Alignment.Center,
           ) {
             DeveloperContactCard(
-              onOpenInstagram = {
-                val opened =
-                  runCatching {
-                    val intent =
-                      Intent(Intent.ACTION_VIEW, Uri.parse(DEVELOPER_INSTAGRAM_URL)).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                      }
-                    context.startActivity(intent)
-                  }.isSuccess
-                if (!opened) {
-                  coroutineScope.launch {
-                    snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(
-                      message = context.getString(R.string.toast_open_link_error),
-                      duration = SnackbarDuration.Short,
-                    )
-                  }
-                }
-              },
-              modifier = Modifier.widthIn(max = 960.dp),
+              onOpenInstagram = onOpenInstagram,
+              modifier = Modifier.widthIn(max = MaxContentWidth),
             )
           }
         }
@@ -359,7 +429,7 @@ fun GradeCalculatorScreen(
             modifier =
               Modifier
                 .fillMaxWidth()
-                .widthIn(max = 960.dp)
+                .widthIn(max = MaxContentWidth)
                 .padding(horizontal = 20.dp)
                 .padding(top = 20.dp, bottom = 12.dp)
                 .navigationBarsPadding(),

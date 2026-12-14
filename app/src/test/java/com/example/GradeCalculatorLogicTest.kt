@@ -5,8 +5,11 @@ import com.example.data.EducationCycle
 import com.example.data.GradeCalculatorLogic
 import com.example.data.MentionTier
 import com.example.data.SubjectGradeInput
+import com.example.data.SubjectPerformanceSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -82,6 +85,49 @@ class GradeCalculatorLogicTest {
     assertEquals(MentionTier.PASS, GradeCalculatorLogic.determineMention(10.0, 20.0, true))
     assertEquals(MentionTier.FAIL, GradeCalculatorLogic.determineMention(9.99, 20.0, true))
     assertEquals(MentionTier.EXCELLENCE, GradeCalculatorLogic.determineMention(8.0, 10.0, true))
+  }
+
+  @Test
+  fun buildGradeInsights_reportsCountsWeakSubjectsAndDistancesAccurately() {
+    val summaries =
+      listOf(
+        SubjectPerformanceSummary("math", "الرياضيات", 5, 8.5, "8.50", false, true),
+        SubjectPerformanceSummary("phys", "الفيزياء", 4, 15.5, "15.50", true, true),
+        SubjectPerformanceSummary("arab", "اللغة العربية", 3, 0.0, "0.00", false, false),
+      )
+
+    val insights =
+      GradeCalculatorLogic.buildGradeInsights(
+        cycle = EducationCycle.SECONDARY,
+        finalAverage = 11.25,
+        mentionTier = MentionTier.PASS,
+        subjects = summaries,
+        enteredCount = 2,
+        hasAnyInput = true,
+      )
+
+    assertEquals(1, insights.passingSubjectsCount)
+    assertEquals(1, insights.failingSubjectsCount)
+    assertEquals(1, insights.missingSubjectsCount)
+    assertEquals("56.3%", insights.percentageText)
+    assertTrue(insights.milestoneHint.contains("0.75"))
+    assertNotNull(insights.weakSubjectsHint)
+    assertTrue(insights.weakSubjectsHint!!.contains("الرياضيات"))
+    assertNotNull(insights.strongestSubjectHint)
+    assertTrue(insights.strongestSubjectHint!!.contains("الفيزياء"))
+    assertNotNull(insights.missingSubjectsHint)
+
+    val emptyInsights =
+      GradeCalculatorLogic.buildGradeInsights(
+        cycle = EducationCycle.PRIMARY,
+        finalAverage = 0.0,
+        mentionTier = MentionTier.WAITING,
+        subjects = summaries,
+        enteredCount = 0,
+        hasAnyInput = false,
+      )
+    assertNull(emptyInsights.weakSubjectsHint)
+    assertEquals(0f, emptyInsights.ratioFloat, 0.001f)
   }
 
   @Test

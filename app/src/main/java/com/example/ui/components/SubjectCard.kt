@@ -45,69 +45,75 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.EducationCycle
-import com.example.data.GradeCalculatorLogic
 import com.example.ui.GradeField
 import com.example.ui.SubjectCardUiState
 import kotlin.math.roundToInt
 
+private val SubjectCardShape = RoundedCornerShape(22.dp)
+private val SubjectBadgeShape = RoundedCornerShape(10.dp)
+private val InputPillShape = RoundedCornerShape(13.dp)
+private val GradeKeyboardOptions =
+  KeyboardOptions(
+    keyboardType = KeyboardType.Decimal,
+    imeAction = ImeAction.Next,
+  )
+
 @Composable
 fun SubjectCard(
   item: SubjectCardUiState,
-  index: Int,
   cycle: EducationCycle,
-  shakeTrigger: Pair<String, GradeField>?,
+  shakeField: GradeField?,
   shakeSequence: Int,
   onGradeChange: (subjectId: String, field: GradeField, value: String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val colorScheme = MaterialTheme.colorScheme
   val statusColor =
     when {
-      item.hasInput && item.isPassing -> MaterialTheme.colorScheme.secondary
-      item.hasInput && !item.isPassing -> MaterialTheme.colorScheme.error
-      else -> MaterialTheme.colorScheme.outlineVariant
+      item.hasInput && item.isPassing -> colorScheme.secondary
+      item.hasInput && !item.isPassing -> colorScheme.error
+      else -> colorScheme.outlineVariant
     }
 
   val avgBadgeBg =
     when {
-      item.hasInput && item.isPassing -> MaterialTheme.colorScheme.secondaryContainer
-      item.hasInput && !item.isPassing -> MaterialTheme.colorScheme.errorContainer
-      else -> MaterialTheme.colorScheme.surfaceVariant
+      item.hasInput && item.isPassing -> colorScheme.secondaryContainer
+      item.hasInput && !item.isPassing -> colorScheme.errorContainer
+      else -> colorScheme.surfaceVariant
     }
 
   val avgBadgeText =
     when {
-      item.hasInput && item.isPassing -> MaterialTheme.colorScheme.secondary
-      item.hasInput && !item.isPassing -> MaterialTheme.colorScheme.error
-      else -> MaterialTheme.colorScheme.onSurfaceVariant
+      item.hasInput && item.isPassing -> colorScheme.secondary
+      item.hasInput && !item.isPassing -> colorScheme.error
+      else -> colorScheme.onSurfaceVariant
     }
 
-  val progressFraction =
-    if (item.hasInput && cycle.maxScore > 0) {
-      (item.average / cycle.maxScore).toFloat().coerceIn(0f, 1f)
-    } else {
-      0f
+  val cardBorder =
+    remember(item.hasInput, statusColor, colorScheme.outline) {
+      BorderStroke(
+        width = 1.dp,
+        color = if (item.hasInput) statusColor.copy(alpha = 0.35f) else colorScheme.outline,
+      )
     }
+
+  val subjectId = item.definition.id
+  val onEvalChange = remember(subjectId, onGradeChange) { { v: String -> onGradeChange(subjectId, GradeField.EVAL, v) } }
+  val onTest1Change = remember(subjectId, onGradeChange) { { v: String -> onGradeChange(subjectId, GradeField.TEST1, v) } }
+  val onTest2Change = remember(subjectId, onGradeChange) { { v: String -> onGradeChange(subjectId, GradeField.TEST2, v) } }
+  val onExamChange = remember(subjectId, onGradeChange) { { v: String -> onGradeChange(subjectId, GradeField.EXAM, v) } }
 
   Surface(
     modifier =
       modifier
         .fillMaxWidth()
-        .testTag("subject_card_${item.definition.id}"),
-    shape = RoundedCornerShape(22.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border =
-      BorderStroke(
-        width = 1.dp,
-        color =
-          if (item.hasInput) {
-            statusColor.copy(alpha = 0.35f)
-          } else {
-            MaterialTheme.colorScheme.outline
-          },
-      ),
+        .testTag("subject_card_$subjectId"),
+    shape = SubjectCardShape,
+    color = colorScheme.surface,
+    border = cardBorder,
   ) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
-      // Uncluttered Header Row: Accent Indicator + Name + Compact ×Coeff + Live Avg Pill
+      // Uncluttered Header Row: Accent Indicator + Name + Compact ×Coeff + Preformatted Avg Pill
       Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -131,15 +137,16 @@ fun SubjectCard(
               text = item.definition.name,
               style = MaterialTheme.typography.titleMedium,
               fontWeight = FontWeight.ExtraBold,
-              color = MaterialTheme.colorScheme.onSurface,
+              color = colorScheme.onSurface,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
             if (item.hasInput) {
               Text(
-                text = "${stringResource(R.string.subject_total_label)} ${GradeCalculatorLogic.formatScore(item.totalPoints)}",
+                text = "${stringResource(R.string.subject_total_label)} ${item.formattedTotalPoints}",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colorScheme.onSurfaceVariant,
+                maxLines = 1,
               )
             }
           }
@@ -152,27 +159,27 @@ fun SubjectCard(
           Box(
             modifier =
               Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer)
+                .clip(SubjectBadgeShape)
+                .background(colorScheme.primaryContainer)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
           ) {
             Text(
               text = stringResource(R.string.coeff_short_format, item.definition.coeff),
               style = MaterialTheme.typography.labelSmall,
               fontWeight = FontWeight.ExtraBold,
-              color = MaterialTheme.colorScheme.primary,
+              color = colorScheme.primary,
             )
           }
 
           Box(
             modifier =
               Modifier
-                .clip(RoundedCornerShape(10.dp))
+                .clip(SubjectBadgeShape)
                 .background(avgBadgeBg)
                 .padding(horizontal = 10.dp, vertical = 4.dp),
           ) {
             Text(
-              text = GradeCalculatorLogic.formatScore(item.average),
+              text = item.formattedAverage,
               style = MaterialTheme.typography.labelLarge,
               fontWeight = FontWeight.Black,
               color = avgBadgeText,
@@ -195,11 +202,10 @@ fun SubjectCard(
             placeholder = "0.00",
             isHighlighted = false,
             isOptional = false,
-            shouldShake =
-              shakeTrigger?.first == item.definition.id && shakeTrigger.second == GradeField.EVAL,
+            shouldShake = shakeField == GradeField.EVAL,
             shakeSequence = shakeSequence,
-            onValueChange = { onGradeChange(item.definition.id, GradeField.EVAL, it) },
-            testTag = "input_${item.definition.id}_eval",
+            onValueChange = onEvalChange,
+            testTag = "input_${subjectId}_eval",
             modifier = Modifier.weight(1f),
           )
           GradeInputPill(
@@ -208,11 +214,10 @@ fun SubjectCard(
             placeholder = "0.00",
             isHighlighted = true,
             isOptional = false,
-            shouldShake =
-              shakeTrigger?.first == item.definition.id && shakeTrigger.second == GradeField.EXAM,
+            shouldShake = shakeField == GradeField.EXAM,
             shakeSequence = shakeSequence,
-            onValueChange = { onGradeChange(item.definition.id, GradeField.EXAM, it) },
-            testTag = "input_${item.definition.id}_exam",
+            onValueChange = onExamChange,
+            testTag = "input_${subjectId}_exam",
             modifier = Modifier.weight(1f),
           )
         }
@@ -227,11 +232,10 @@ fun SubjectCard(
             placeholder = "-",
             isHighlighted = false,
             isOptional = false,
-            shouldShake =
-              shakeTrigger?.first == item.definition.id && shakeTrigger.second == GradeField.EVAL,
+            shouldShake = shakeField == GradeField.EVAL,
             shakeSequence = shakeSequence,
-            onValueChange = { onGradeChange(item.definition.id, GradeField.EVAL, it) },
-            testTag = "input_${item.definition.id}_eval",
+            onValueChange = onEvalChange,
+            testTag = "input_${subjectId}_eval",
             modifier = Modifier.weight(1f),
           )
           GradeInputPill(
@@ -240,11 +244,10 @@ fun SubjectCard(
             placeholder = "-",
             isHighlighted = false,
             isOptional = false,
-            shouldShake =
-              shakeTrigger?.first == item.definition.id && shakeTrigger.second == GradeField.TEST1,
+            shouldShake = shakeField == GradeField.TEST1,
             shakeSequence = shakeSequence,
-            onValueChange = { onGradeChange(item.definition.id, GradeField.TEST1, it) },
-            testTag = "input_${item.definition.id}_test1",
+            onValueChange = onTest1Change,
+            testTag = "input_${subjectId}_test1",
             modifier = Modifier.weight(1f),
           )
           GradeInputPill(
@@ -253,11 +256,10 @@ fun SubjectCard(
             placeholder = stringResource(R.string.field_test2_optional),
             isHighlighted = false,
             isOptional = true,
-            shouldShake =
-              shakeTrigger?.first == item.definition.id && shakeTrigger.second == GradeField.TEST2,
+            shouldShake = shakeField == GradeField.TEST2,
             shakeSequence = shakeSequence,
-            onValueChange = { onGradeChange(item.definition.id, GradeField.TEST2, it) },
-            testTag = "input_${item.definition.id}_test2",
+            onValueChange = onTest2Change,
+            testTag = "input_${subjectId}_test2",
             modifier = Modifier.weight(1f),
           )
           GradeInputPill(
@@ -266,11 +268,10 @@ fun SubjectCard(
             placeholder = "-",
             isHighlighted = true,
             isOptional = false,
-            shouldShake =
-              shakeTrigger?.first == item.definition.id && shakeTrigger.second == GradeField.EXAM,
+            shouldShake = shakeField == GradeField.EXAM,
             shakeSequence = shakeSequence,
-            onValueChange = { onGradeChange(item.definition.id, GradeField.EXAM, it) },
-            testTag = "input_${item.definition.id}_exam",
+            onValueChange = onExamChange,
+            testTag = "input_${subjectId}_exam",
             modifier = Modifier.weight(1f),
           )
         }
@@ -285,16 +286,18 @@ fun SubjectCard(
             .fillMaxWidth()
             .height(3.dp)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(colorScheme.surfaceVariant),
       ) {
-        Box(
-          modifier =
-            Modifier
-              .fillMaxWidth(progressFraction)
-              .fillMaxHeight()
-              .clip(CircleShape)
-              .background(statusColor),
-        )
+        if (item.progressFraction > 0f) {
+          Box(
+            modifier =
+              Modifier
+                .fillMaxWidth(item.progressFraction)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(statusColor),
+          )
+        }
       }
     }
   }
@@ -325,20 +328,33 @@ private fun GradeInputPill(
     }
   }
 
+  val colorScheme = MaterialTheme.colorScheme
   val containerColor =
     when {
-      isFocused -> MaterialTheme.colorScheme.surface
-      isHighlighted -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-      isOptional -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-      else -> MaterialTheme.colorScheme.surfaceVariant
+      isFocused -> colorScheme.surface
+      isHighlighted -> colorScheme.primaryContainer.copy(alpha = 0.6f)
+      isOptional -> colorScheme.surfaceVariant.copy(alpha = 0.55f)
+      else -> colorScheme.surfaceVariant
     }
 
   val focusRingColor =
     when {
-      isFocused -> MaterialTheme.colorScheme.primary
-      isHighlighted -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-      else -> MaterialTheme.colorScheme.outline.copy(alpha = 0f)
+      isFocused -> colorScheme.primary
+      isHighlighted -> colorScheme.primary.copy(alpha = 0.25f)
+      else -> colorScheme.outline.copy(alpha = 0f)
     }
+
+  val baseStyle = MaterialTheme.typography.titleMedium
+  val textColor = if (isHighlighted) colorScheme.primary else colorScheme.onSurface
+  val fieldTextStyle =
+    remember(baseStyle, isHighlighted, textColor) {
+      baseStyle.copy(
+        fontWeight = if (isHighlighted) FontWeight.Black else FontWeight.ExtraBold,
+        color = textColor,
+        textAlign = TextAlign.Center,
+      )
+    }
+  val cursorBrush = remember(colorScheme.primary) { SolidColor(colorScheme.primary) }
 
   Column(
     modifier = modifier.offset { IntOffset(shakeOffset.value.roundToInt(), 0) },
@@ -347,12 +363,7 @@ private fun GradeInputPill(
     Text(
       text = label,
       style = MaterialTheme.typography.labelSmall,
-      color =
-        if (isHighlighted) {
-          MaterialTheme.colorScheme.primary
-        } else {
-          MaterialTheme.colorScheme.onSurfaceVariant
-        },
+      color = if (isHighlighted) colorScheme.primary else colorScheme.onSurfaceVariant,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
       textAlign = TextAlign.Center,
@@ -364,12 +375,12 @@ private fun GradeInputPill(
         Modifier
           .fillMaxWidth()
           .height(46.dp)
-          .clip(RoundedCornerShape(13.dp))
+          .clip(InputPillShape)
           .background(containerColor)
           .border(
             width = if (isFocused) 1.8.dp else 1.dp,
             color = focusRingColor,
-            shape = RoundedCornerShape(13.dp),
+            shape = InputPillShape,
           ),
       contentAlignment = Alignment.Center,
     ) {
@@ -377,7 +388,7 @@ private fun GradeInputPill(
         Text(
           text = placeholder,
           style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+          color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
           textAlign = TextAlign.Center,
           maxLines = 1,
         )
@@ -386,23 +397,9 @@ private fun GradeInputPill(
         value = value,
         onValueChange = onValueChange,
         singleLine = true,
-        textStyle =
-          MaterialTheme.typography.titleMedium.copy(
-            fontWeight = if (isHighlighted) FontWeight.Black else FontWeight.ExtraBold,
-            color =
-              if (isHighlighted) {
-                MaterialTheme.colorScheme.primary
-              } else {
-                MaterialTheme.colorScheme.onSurface
-              },
-            textAlign = TextAlign.Center,
-          ),
-        keyboardOptions =
-          KeyboardOptions(
-            keyboardType = KeyboardType.Decimal,
-            imeAction = ImeAction.Next,
-          ),
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        textStyle = fieldTextStyle,
+        keyboardOptions = GradeKeyboardOptions,
+        cursorBrush = cursorBrush,
         modifier =
           Modifier
             .fillMaxWidth()

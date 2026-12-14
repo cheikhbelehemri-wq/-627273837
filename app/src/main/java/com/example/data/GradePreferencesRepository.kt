@@ -7,8 +7,10 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 private val Context.gradeDataStore: DataStore<Preferences> by preferencesDataStore(name = "dz_grades_prefs")
@@ -51,51 +53,59 @@ class GradePreferencesRepository(private val context: Context) {
     }
 
   suspend fun saveDarkTheme(isDark: Boolean) {
-    context.gradeDataStore.edit { prefs ->
-      prefs[Keys.DARK_THEME_SET] = true
-      prefs[Keys.DARK_THEME_VALUE] = isDark
+    withContext(Dispatchers.IO) {
+      context.gradeDataStore.edit { prefs ->
+        prefs[Keys.DARK_THEME_SET] = true
+        prefs[Keys.DARK_THEME_VALUE] = isDark
+      }
     }
   }
 
   suspend fun saveSelection(cycle: EducationCycle, selectedLevels: Map<EducationCycle, String>) {
-    context.gradeDataStore.edit { prefs ->
-      prefs[Keys.SELECTED_CYCLE] = cycle.key
-      val json = JSONObject()
-      selectedLevels.forEach { (c, lvl) -> json.put(c.key, lvl) }
-      prefs[Keys.SELECTED_LEVELS_JSON] = json.toString()
+    withContext(Dispatchers.IO) {
+      context.gradeDataStore.edit { prefs ->
+        prefs[Keys.SELECTED_CYCLE] = cycle.key
+        val json = JSONObject()
+        selectedLevels.forEach { (c, lvl) -> json.put(c.key, lvl) }
+        prefs[Keys.SELECTED_LEVELS_JSON] = json.toString()
+      }
     }
   }
 
   suspend fun saveOptionalStates(optionalStates: Map<String, Map<String, Boolean>>) {
-    context.gradeDataStore.edit { prefs ->
-      val root = JSONObject()
-      optionalStates.forEach { (levelKey, subjectsMap) ->
-        val child = JSONObject()
-        subjectsMap.forEach { (subId, active) -> child.put(subId, active) }
-        root.put(levelKey, child)
+    withContext(Dispatchers.IO) {
+      context.gradeDataStore.edit { prefs ->
+        val root = JSONObject()
+        optionalStates.forEach { (levelKey, subjectsMap) ->
+          val child = JSONObject()
+          subjectsMap.forEach { (subId, active) -> child.put(subId, active) }
+          root.put(levelKey, child)
+        }
+        prefs[Keys.OPTIONAL_STATES_JSON] = root.toString()
       }
-      prefs[Keys.OPTIONAL_STATES_JSON] = root.toString()
     }
   }
 
   suspend fun saveGrades(savedGrades: Map<String, Map<String, SubjectGradeInput>>) {
-    context.gradeDataStore.edit { prefs ->
-      val root = JSONObject()
-      savedGrades.forEach { (scopeKey, subjectsMap) ->
-        val levelJson = JSONObject()
-        subjectsMap.forEach { (subId, input) ->
-          if (input.hasAnyValue) {
-            val item = JSONObject()
-            item.put("eval", input.eval)
-            item.put("test1", input.test1)
-            item.put("test2", input.test2)
-            item.put("exam", input.exam)
-            levelJson.put(subId, item)
+    withContext(Dispatchers.IO) {
+      context.gradeDataStore.edit { prefs ->
+        val root = JSONObject()
+        savedGrades.forEach { (scopeKey, subjectsMap) ->
+          val levelJson = JSONObject()
+          subjectsMap.forEach { (subId, input) ->
+            if (input.hasAnyValue) {
+              val item = JSONObject()
+              item.put("eval", input.eval)
+              item.put("test1", input.test1)
+              item.put("test2", input.test2)
+              item.put("exam", input.exam)
+              levelJson.put(subId, item)
+            }
           }
+          root.put(scopeKey, levelJson)
         }
-        root.put(scopeKey, levelJson)
+        prefs[Keys.SAVED_GRADES_JSON] = root.toString()
       }
-      prefs[Keys.SAVED_GRADES_JSON] = root.toString()
     }
   }
 

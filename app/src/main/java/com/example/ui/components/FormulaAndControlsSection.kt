@@ -2,8 +2,6 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -71,11 +69,17 @@ import com.example.R
 import com.example.data.EducationCycle
 import com.example.ui.OptionalToggleItem
 
+private val FormulaCardShape = RoundedCornerShape(20.dp)
+private val FormulaIconShape = RoundedCornerShape(10.dp)
+private val ActionPillShape = RoundedCornerShape(14.dp)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FormulaAndOptionalCard(
   cycle: EducationCycle,
+  maxScoreInt: Int,
   optionalToggles: List<OptionalToggleItem>,
+  activeOptionalsCount: Int,
   onToggleOptional: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -84,18 +88,13 @@ fun FormulaAndOptionalCard(
   val chevronRotation by
     animateFloatAsState(
       targetValue = if (expanded) 180f else 0f,
-      animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+      animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
       label = "drawer_chevron",
     )
 
-  val activeOptionalsCount = optionalToggles.count { it.isActive }
-
   Surface(
-    modifier =
-      modifier
-        .fillMaxWidth()
-        .animateContentSize(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)),
-    shape = RoundedCornerShape(20.dp),
+    modifier = modifier.fillMaxWidth(),
+    shape = FormulaCardShape,
     color = MaterialTheme.colorScheme.surface,
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
   ) {
@@ -124,7 +123,7 @@ fun FormulaAndOptionalCard(
             modifier =
               Modifier
                 .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(FormulaIconShape)
                 .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
           ) {
@@ -144,7 +143,7 @@ fun FormulaAndOptionalCard(
               overflow = TextOverflow.Ellipsis,
             )
             Text(
-              text = "${stringResource(R.string.scale_label_format, cycle.maxScore.toInt())} • $activeOptionalsCount/${optionalToggles.size}",
+              text = "${stringResource(R.string.scale_label_format, maxScoreInt)} • $activeOptionalsCount/${optionalToggles.size}",
               style = MaterialTheme.typography.labelSmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -225,28 +224,18 @@ private fun OptionalSubjectChip(
       animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
       label = "chip_scale",
     )
-  val bgColor by
-    animateColorAsState(
-      targetValue =
-        if (item.isActive) {
-          MaterialTheme.colorScheme.primary
-        } else {
-          MaterialTheme.colorScheme.surfaceVariant
-        },
-      animationSpec = tween(220),
-      label = "chip_bg",
-    )
-  val contentColor by
-    animateColorAsState(
-      targetValue =
-        if (item.isActive) {
-          MaterialTheme.colorScheme.onPrimary
-        } else {
-          MaterialTheme.colorScheme.onSurfaceVariant
-        },
-      animationSpec = tween(220),
-      label = "chip_fg",
-    )
+  val bgColor =
+    if (item.isActive) {
+      MaterialTheme.colorScheme.primary
+    } else {
+      MaterialTheme.colorScheme.surfaceVariant
+    }
+  val contentColor =
+    if (item.isActive) {
+      MaterialTheme.colorScheme.onPrimary
+    } else {
+      MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
   Surface(
     onClick = onClick,
@@ -377,7 +366,7 @@ private fun ActionPillButton(
   OutlinedButton(
     onClick = onClick,
     interactionSource = interactionSource,
-    shape = RoundedCornerShape(14.dp),
+    shape = ActionPillShape,
     colors =
       ButtonDefaults.outlinedButtonColors(
         containerColor = containerColor,

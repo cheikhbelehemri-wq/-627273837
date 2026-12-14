@@ -112,3 +112,29 @@ enum class MentionTier(
     stickyText = "دون المعدل 📚",
   ),
 }
+
+@Immutable
+data class SubjectPerformanceSummary(
+  val id: String,
+  val name: String,
+  val coeff: Int,
+  val average: Double,
+  val formattedAverage: String,
+  val isPassing: Boolean,
+  val hasInput: Boolean,
+)
+
+@Immutable
+data class GradeInsights(
+  val summaryHeadline: String = "في انتظار إدخال النقاط",
+  val milestoneHint: String = "أدخل نقاط المواد أعلاه لحساب معدلك الفصلي وتحليل مستواك بدقة.",
+  val passingSubjectsCount: Int = 0,
+  val failingSubjectsCount: Int = 0,
+  val missingSubjectsCount: Int = 0,
+  val weakSubjectsHint: String? = null,
+  val strongestSubjectHint: String? = null,
+  val missingSubjectsHint: String? = null,
+  val percentageText: String = "0.0%",
+  val ratioFloat: Float = 0f,
+)
+

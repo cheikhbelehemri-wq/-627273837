@@ -2,7 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -20,7 +20,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,6 +53,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -67,12 +67,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AcademicLevel
@@ -399,8 +402,18 @@ private fun SegmentedCycleSelector(
 ) {
   val cycles = EducationCycle.entries
   val selectedIndex = cycles.indexOf(selectedCycle).coerceAtLeast(0)
+  var containerWidthPx by remember { mutableIntStateOf(0) }
+  val density = LocalDensity.current
+  val tabWidthPx = if (cycles.isNotEmpty()) containerWidthPx / cycles.size else 0
+  val tabWidthDp = with(density) { tabWidthPx.toDp() }
+  val indicatorOffsetPx by
+    animateIntAsState(
+      targetValue = tabWidthPx * selectedIndex,
+      animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+      label = "cycle_indicator_offset",
+    )
 
-  BoxWithConstraints(
+  Box(
     modifier =
       Modifier
         .fillMaxWidth()
@@ -408,25 +421,20 @@ private fun SegmentedCycleSelector(
         .clip(RoundedCornerShape(16.dp))
         .background(Color.Black.copy(alpha = if (isDark) 0.42f else 0.24f))
         .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
-        .padding(4.dp),
+        .padding(4.dp)
+        .onSizeChanged { containerWidthPx = it.width },
   ) {
-    val tabWidth = maxWidth / cycles.size
-    val indicatorOffset by
-      animateDpAsState(
-        targetValue = tabWidth * selectedIndex,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-        label = "cycle_indicator_offset",
+    if (tabWidthPx > 0) {
+      Box(
+        modifier =
+          Modifier
+            .offset { IntOffset(indicatorOffsetPx, 0) }
+            .width(tabWidthDp)
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (isDark) MaterialTheme.colorScheme.primary else Color.White),
       )
-
-    Box(
-      modifier =
-        Modifier
-          .offset(x = indicatorOffset)
-          .width(tabWidth)
-          .fillMaxHeight()
-          .clip(RoundedCornerShape(12.dp))
-          .background(if (isDark) MaterialTheme.colorScheme.primary else Color.White),
-    )
+    }
 
     Row(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
       cycles.forEach { cycle ->

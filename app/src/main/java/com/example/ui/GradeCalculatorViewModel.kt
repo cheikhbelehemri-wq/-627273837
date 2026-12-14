@@ -10,11 +10,13 @@ import com.example.data.AcademicLevel
 import com.example.data.CurriculumRepository
 import com.example.data.EducationCycle
 import com.example.data.GradeCalculatorLogic
+import com.example.data.GradeInsights
 import com.example.data.GradePreferencesRepository
 import com.example.data.MentionTier
 import com.example.data.PersistedCalculatorData
 import com.example.data.SubjectDefinition
 import com.example.data.SubjectGradeInput
+import com.example.data.SubjectPerformanceSummary
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -44,6 +46,9 @@ data class SubjectCardUiState(
   val input: SubjectGradeInput,
   val average: Double,
   val totalPoints: Double,
+  val formattedAverage: String,
+  val formattedTotalPoints: String,
+  val progressFraction: Float,
   val isPassing: Boolean,
   val hasInput: Boolean,
 )
@@ -58,13 +63,19 @@ data class CalculatorUiState(
   val availableLevels: List<AcademicLevel> =
     CurriculumRepository.getLevels(EducationCycle.SECONDARY),
   val optionalToggles: List<OptionalToggleItem> = emptyList(),
+  val activeOptionalsCount: Int = 0,
   val activeSubjects: List<SubjectCardUiState> = emptyList(),
+  val enteredSubjects: List<SubjectCardUiState> = emptyList(),
   val totalCoeff: Int = 0,
   val totalPoints: Double = 0.0,
   val finalAverage: Double = 0.0,
+  val formattedTotalPoints: String = "0.00",
+  val formattedFinalAverage: String = "0.00",
+  val maxScoreInt: Int = 20,
   val enteredSubjectsCount: Int = 0,
   val hasAnyInput: Boolean = false,
   val mentionTier: MentionTier = MentionTier.WAITING,
+  val gradeInsights: GradeInsights = GradeInsights(),
 )
 
 sealed interface CalculatorEvent {
@@ -105,6 +116,103 @@ class GradeCalculatorViewModel(application: Application) : AndroidViewModel(appl
   private fun currentLevelIdFor(cycle: EducationCycle): String =
     persisted.selectedLevels[cycle] ?: CurriculumRepository.defaultLevelId(cycle)
 
+  private fun buildSubjectCard(
+    cycle: EducationCycle,
+    sub: SubjectDefinition,
+    input: SubjectGradeInput,
+  ): SubjectCardUiState {
+    val calc = GradeCalculatorLogic.calculateSubject(cycle, sub.coeff, input)
+    val progress =
+      if (calc.hasInput && cycle.maxScore > 0.0) {
+        (calc.average / cycle.maxScore).toFloat().coerceIn(0f, 1f)
+      } else {
+        0f
+      }
+    return SubjectCardUiState(
+      definition = sub,
+      input = input,
+      average = calc.average,
+      totalPoints = calc.totalPoints,
+      formattedAverage = GradeCalculatorLogic.formatScore(calc.average),
+      formattedTotalPoints = GradeCalculatorLogic.formatScore(calc.totalPoints),
+      progressFraction = progress,
+      isPassing = calc.isPassing,
+      hasInput = calc.hasInput,
+    )
+  }
+
+  private fun buildSummaryState(
+    isLoaded: Boolean,
+    darkThemeOverride: Boolean?,
+    cycle: EducationCycle,
+    level: AcademicLevel,
+    availableLevels: List<AcademicLevel>,
+    optionalToggles: List<OptionalToggleItem>,
+    activeOptionalsCount: Int,
+    subjectCards: List<SubjectCardUiState>,
+  ): CalculatorUiState {
+    var totalCoeff = 0
+    var grandTotal = 0.0
+    var hasAnyInput = false
+    val enteredSubjects = ArrayList<SubjectCardUiState>(subjectCards.size)
+    val perfSummaries = ArrayList<SubjectPerformanceSummary>(subjectCards.size)
+
+    for (card in subjectCards) {
+      totalCoeff += card.definition.coeff
+      grandTotal += card.totalPoints
+      if (card.hasInput) {
+        hasAnyInput = true
+        enteredSubjects.add(card)
+      }
+      perfSummaries.add(
+        SubjectPerformanceSummary(
+          id = card.definition.id,
+          name = card.definition.name,
+          coeff = card.definition.coeff,
+          average = card.average,
+          formattedAverage = card.formattedAverage,
+          isPassing = card.isPassing,
+          hasInput = card.hasInput,
+        ),
+      )
+    }
+
+    val enteredCount = enteredSubjects.size
+    val finalAvg = if (totalCoeff > 0) grandTotal / totalCoeff else 0.0
+    val mention = GradeCalculatorLogic.determineMention(finalAvg, cycle.maxScore, hasAnyInput)
+    val insights =
+      GradeCalculatorLogic.buildGradeInsights(
+        cycle = cycle,
+        finalAverage = finalAvg,
+        mentionTier = mention,
+        subjects = perfSummaries,
+        enteredCount = enteredCount,
+        hasAnyInput = hasAnyInput,
+      )
+
+    return CalculatorUiState(
+      isLoaded = isLoaded,
+      darkThemeOverride = darkThemeOverride,
+      currentCycle = cycle,
+      currentLevel = level,
+      availableLevels = availableLevels,
+      optionalToggles = optionalToggles,
+      activeOptionalsCount = activeOptionalsCount,
+      activeSubjects = subjectCards,
+      enteredSubjects = enteredSubjects,
+      totalCoeff = totalCoeff,
+      totalPoints = grandTotal,
+      finalAverage = finalAvg,
+      formattedTotalPoints = GradeCalculatorLogic.formatScore(grandTotal),
+      formattedFinalAverage = GradeCalculatorLogic.formatScore(finalAvg),
+      maxScoreInt = cycle.maxScore.toInt(),
+      enteredSubjectsCount = enteredCount,
+      hasAnyInput = hasAnyInput,
+      mentionTier = mention,
+      gradeInsights = insights,
+    )
+  }
+
   private fun computeState(isLoaded: Boolean = hasLoaded): CalculatorUiState {
     val cycle = persisted.selectedCycle
     val levels = CurriculumRepository.getLevels(cycle)
@@ -114,72 +222,44 @@ class GradeCalculatorViewModel(application: Application) : AndroidViewModel(appl
     val levelOptionals = persisted.optionalStates[key].orEmpty()
     val levelGrades = persisted.savedGrades[key].orEmpty()
 
-    val optionalToggles =
-      level.subjects
-        .filter { it.isOptional }
-        .map { sub ->
-          val active = levelOptionals[sub.id] ?: sub.defaultActive
+    val optionalToggles = ArrayList<OptionalToggleItem>()
+    var activeOptionalsCount = 0
+    val activeCards = ArrayList<SubjectCardUiState>(level.subjects.size)
+
+    for (sub in level.subjects) {
+      val active = if (!sub.isOptional) true else (levelOptionals[sub.id] ?: sub.defaultActive)
+      if (sub.isOptional) {
+        if (active) activeOptionalsCount++
+        optionalToggles.add(
           OptionalToggleItem(
             id = sub.id,
             label = sub.shortOptionalName,
             isActive = active,
-          )
-        }
-
-    val activeSubjectDefs =
-      level.subjects.filter { sub ->
-        if (!sub.isOptional) true else (levelOptionals[sub.id] ?: sub.defaultActive)
-      }
-
-    var totalCoeff = 0
-    var grandTotal = 0.0
-    var hasAnyInput = false
-    var enteredCount = 0
-
-    val subjectCards =
-      activeSubjectDefs.map { sub ->
-        totalCoeff += sub.coeff
-        val input = levelGrades[sub.id] ?: SubjectGradeInput()
-        val calc = GradeCalculatorLogic.calculateSubject(cycle, sub.coeff, input)
-        if (calc.hasInput) {
-          hasAnyInput = true
-          enteredCount += 1
-        }
-        grandTotal += calc.totalPoints
-        SubjectCardUiState(
-          definition = sub,
-          input = input,
-          average = calc.average,
-          totalPoints = calc.totalPoints,
-          isPassing = calc.isPassing,
-          hasInput = calc.hasInput,
+          ),
         )
       }
+      if (active) {
+        val input = levelGrades[sub.id] ?: SubjectGradeInput()
+        activeCards.add(buildSubjectCard(cycle, sub, input))
+      }
+    }
 
-    val finalAvg = if (totalCoeff > 0) grandTotal / totalCoeff else 0.0
-    val mention = GradeCalculatorLogic.determineMention(finalAvg, cycle.maxScore, hasAnyInput)
-
-    return CalculatorUiState(
+    return buildSummaryState(
       isLoaded = isLoaded,
       darkThemeOverride = persisted.darkThemeOverride,
-      currentCycle = cycle,
-      currentLevel = level,
+      cycle = cycle,
+      level = level,
       availableLevels = levels,
       optionalToggles = optionalToggles,
-      activeSubjects = subjectCards,
-      totalCoeff = totalCoeff,
-      totalPoints = grandTotal,
-      finalAverage = finalAvg,
-      enteredSubjectsCount = enteredCount,
-      hasAnyInput = hasAnyInput,
-      mentionTier = mention,
+      activeOptionalsCount = activeOptionalsCount,
+      subjectCards = activeCards,
     )
   }
 
   fun toggleTheme(currentlyDark: Boolean) {
     val nextDark = !currentlyDark
     persisted = persisted.copy(darkThemeOverride = nextDark)
-    _uiState.value = computeState()
+    _uiState.value = _uiState.value.copy(darkThemeOverride = nextDark)
     viewModelScope.launch { repository.saveDarkTheme(nextDark) }
   }
 
@@ -218,6 +298,7 @@ class GradeCalculatorViewModel(application: Application) : AndroidViewModel(appl
   }
 
   fun updateGrade(subjectId: String, field: GradeField, rawValue: String) {
+    val currentState = _uiState.value
     val cycle = persisted.selectedCycle
     val levelId = currentLevelIdFor(cycle)
     val key = scopeKey(cycle, levelId)
@@ -233,8 +314,17 @@ class GradeCalculatorViewModel(application: Application) : AndroidViewModel(appl
       )
     }
 
-    val currentLevelGrades = persisted.savedGrades[key].orEmpty().toMutableMap()
+    val currentLevelGrades = persisted.savedGrades[key].orEmpty()
     val oldInput = currentLevelGrades[subjectId] ?: SubjectGradeInput()
+    val oldFieldVal =
+      when (field) {
+        GradeField.EVAL -> oldInput.eval
+        GradeField.TEST1 -> oldInput.test1
+        GradeField.TEST2 -> oldInput.test2
+        GradeField.EXAM -> oldInput.exam
+      }
+    if (normalized.text == oldFieldVal) return
+
     val updatedInput =
       when (field) {
         GradeField.EVAL -> oldInput.copy(eval = normalized.text)
@@ -243,19 +333,42 @@ class GradeCalculatorViewModel(application: Application) : AndroidViewModel(appl
         GradeField.EXAM -> oldInput.copy(exam = normalized.text)
       }
 
+    val nextLevelGrades = currentLevelGrades.toMutableMap()
     if (updatedInput.hasAnyValue) {
-      currentLevelGrades[subjectId] = updatedInput
+      nextLevelGrades[subjectId] = updatedInput
     } else {
-      currentLevelGrades.remove(subjectId)
+      nextLevelGrades.remove(subjectId)
     }
 
-    val updatedAllGrades = persisted.savedGrades.toMutableMap().apply { put(key, currentLevelGrades) }
+    val updatedAllGrades = persisted.savedGrades.toMutableMap().apply { put(key, nextLevelGrades) }
     persisted = persisted.copy(savedGrades = updatedAllGrades)
-    _uiState.value = computeState()
+
+    // Update only the single modified SubjectCardUiState while keeping all sibling cards identical (===)
+    val targetIdx = currentState.activeSubjects.indexOfFirst { it.definition.id == subjectId }
+    if (targetIdx != -1 && currentState.currentCycle == cycle && currentState.currentLevel.id == levelId) {
+      val updatedCard =
+        buildSubjectCard(cycle, currentState.activeSubjects[targetIdx].definition, updatedInput)
+      val nextCards =
+        currentState.activeSubjects.toMutableList().apply { set(targetIdx, updatedCard) }
+      _uiState.value =
+        buildSummaryState(
+          isLoaded = currentState.isLoaded,
+          darkThemeOverride = currentState.darkThemeOverride,
+          cycle = currentState.currentCycle,
+          level = currentState.currentLevel,
+          availableLevels = currentState.availableLevels,
+          optionalToggles = currentState.optionalToggles,
+          activeOptionalsCount = currentState.activeOptionalsCount,
+          subjectCards = nextCards,
+        )
+    } else {
+      _uiState.value = computeState()
+    }
+
     saveGradesJob?.cancel()
     saveGradesJob =
       viewModelScope.launch {
-        delay(300)
+        delay(350)
         repository.saveGrades(updatedAllGrades)
       }
   }
