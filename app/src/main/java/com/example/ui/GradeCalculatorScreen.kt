@@ -1,5 +1,6 @@
 package com.example.ui
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
@@ -7,10 +8,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,10 +23,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,9 +45,11 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -74,7 +85,9 @@ import com.example.ui.components.SubjectCard
 import com.example.ui.components.SubjectPerformanceChartCard
 import com.example.ui.components.SubjectsSectionHeader
 import com.example.ui.components.TargetExamSheet
+import androidx.core.view.WindowCompat
 import com.example.ui.components.TotalsSummaryCard
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 private const val DEVELOPER_INSTAGRAM_URL =
@@ -89,6 +102,7 @@ private data class SubjectRowUi(
   val items: List<SubjectCardUiState>,
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GradeCalculatorScreen(
   uiState: CalculatorUiState,
@@ -174,6 +188,20 @@ fun GradeCalculatorScreen(
       listState.layoutInfo.visibleItemsInfo.any { it.key == "final_result_card" }
     }
   }
+  val isHeaderScrolledOut by remember {
+    derivedStateOf { listState.firstVisibleItemIndex > 0 }
+  }
+  val isImeVisible = WindowInsets.isImeVisible
+  val view = LocalView.current
+  if (!view.isInEditMode) {
+    SideEffect {
+      val window = (view.context as? Activity)?.window
+      if (window != null) {
+        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars =
+          !isDark && isHeaderScrolledOut
+      }
+    }
+  }
 
   val onToggleTheme = remember(viewModel, isDark) { { viewModel.toggleTheme(isDark) } }
   val onSelectCycle = remember(viewModel) { viewModel::selectCycle }
@@ -241,7 +269,11 @@ fun GradeCalculatorScreen(
           Modifier
             .navigationBarsPadding()
             .imePadding()
-            .padding(bottom = if (!isResultVisible) 78.dp else 12.dp, start = 16.dp, end = 16.dp),
+            .padding(
+              bottom = if (!isResultVisible && !isImeVisible) 78.dp else 12.dp,
+              start = 16.dp,
+              end = 16.dp,
+            ),
       ) { data ->
         Snackbar(
           shape = SnackbarShape,
@@ -265,28 +297,13 @@ fun GradeCalculatorScreen(
         }
       }
     },
-    bottomBar = {
-      AnimatedVisibility(
-        visible = !isResultVisible,
-        enter = fadeIn() + slideInVertically { it },
-        exit = fadeOut() + slideOutVertically { it },
-      ) {
-        StickyLiveResultBar(
-          finalAverage = uiState.finalAverage,
-          formattedFinalAverage = uiState.formattedFinalAverage,
-          ratioFloat = uiState.gradeInsights.ratioFloat,
-          percentageText = uiState.gradeInsights.percentageText,
-          maxScoreInt = uiState.maxScoreInt,
-          mentionTier = uiState.mentionTier,
-          hasAnyInput = uiState.hasAnyInput,
-          onClick = onScrollToResult,
-        )
-      }
-    },
   ) { innerPadding ->
     BoxWithConstraints(
       modifier = Modifier.fillMaxSize().padding(innerPadding),
     ) {
+      val density = LocalDensity.current
+      val topSafePx = WindowInsets.statusBars.getTop(density) + with(density) { 14.dp.roundToPx() }
+      val bottomSafePx = with(density) { 14.dp.roundToPx() }
       val isWide = maxWidth >= 640.dp
       val scopePrefix = "${uiState.currentCycle.key}_${uiState.currentLevel.id}_${uiState.currentTrimester.key}"
       val subjectIds = remember(uiState.activeSubjects) { uiState.activeSubjects.map { it.definition.id } }
@@ -327,6 +344,8 @@ fun GradeCalculatorScreen(
           subjectIds,
           subjectRows,
           headerItemsBeforeSubjects,
+          topSafePx,
+          bottomSafePx,
           focusRequesters,
           listState,
           coroutineScope,
@@ -361,7 +380,23 @@ fun GradeCalculatorScreen(
                   GradeField.TP_OR_ORAL -> 3
                   GradeField.EXAM -> 4
                 }
-              runCatching { focusRequesters[subjectId]?.get(targetIdx)?.requestFocus() }
+              val currentRowIdx =
+                subjectRows.indexOfFirst { row -> row.items.any { it.definition.id == subjectId } }
+              val requester = focusRequesters[subjectId]?.get(targetIdx)
+              if (requester != null) {
+                coroutineScope.launch {
+                  if (currentRowIdx >= 0) {
+                    scrollCardComfortably(
+                      listState = listState,
+                      lazyItemIndex = headerItemsBeforeSubjects + currentRowIdx,
+                      topSafePx = topSafePx,
+                      bottomSafePx = bottomSafePx,
+                      onlyIfClipped = true,
+                    )
+                  }
+                  runCatching { requester.requestFocus() }
+                }
+              }
             } else {
               val currentSubIdx = subjectIds.indexOf(subjectId)
               if (currentSubIdx in 0 until subjectIds.lastIndex) {
@@ -376,17 +411,20 @@ fun GradeCalculatorScreen(
                     0
                   }
                 val nextRequester = focusRequesters[nextSubId]?.get(firstFieldIdx)
+                val currentRowIdx =
+                  subjectRows.indexOfFirst { row -> row.items.any { it.definition.id == subjectId } }
                 val targetRowIdx =
                   subjectRows.indexOfFirst { row -> row.items.any { it.definition.id == nextSubDef.id } }
                 if (nextRequester != null) {
                   coroutineScope.launch {
                     if (targetRowIdx >= 0) {
-                      val lazyItemIndex = headerItemsBeforeSubjects + targetRowIdx
-                      val isVisible =
-                        listState.layoutInfo.visibleItemsInfo.any { it.index == lazyItemIndex }
-                      if (!isVisible) {
-                        listState.animateScrollToItem(lazyItemIndex)
-                      }
+                      scrollCardComfortably(
+                        listState = listState,
+                        lazyItemIndex = headerItemsBeforeSubjects + targetRowIdx,
+                        topSafePx = topSafePx,
+                        bottomSafePx = bottomSafePx,
+                        onlyIfClipped = targetRowIdx == currentRowIdx,
+                      )
                     }
                     runCatching { nextRequester.requestFocus() }
                   }
@@ -400,7 +438,7 @@ fun GradeCalculatorScreen(
       LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().imePadding(),
-        contentPadding = PaddingValues(bottom = 108.dp),
+        contentPadding = PaddingValues(bottom = if (!isResultVisible && !isImeVisible) 98.dp else 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
         item(key = "header", contentType = "header") {
@@ -660,6 +698,39 @@ fun GradeCalculatorScreen(
           }
         }
       }
+
+      AnimatedVisibility(
+        visible = isHeaderScrolledOut,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = Modifier.align(Alignment.TopCenter),
+      ) {
+        Spacer(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .windowInsetsTopHeight(WindowInsets.statusBars)
+              .background(MaterialTheme.colorScheme.background.copy(alpha = 0.92f)),
+        )
+      }
+
+      AnimatedVisibility(
+        visible = !isResultVisible && !isImeVisible,
+        enter = fadeIn() + slideInVertically { it },
+        exit = fadeOut() + slideOutVertically { it },
+        modifier = Modifier.align(Alignment.BottomCenter),
+      ) {
+        StickyLiveResultBar(
+          finalAverage = uiState.finalAverage,
+          formattedFinalAverage = uiState.formattedFinalAverage,
+          ratioFloat = uiState.gradeInsights.ratioFloat,
+          percentageText = uiState.gradeInsights.percentageText,
+          maxScoreInt = uiState.maxScoreInt,
+          mentionTier = uiState.mentionTier,
+          hasAnyInput = uiState.hasAnyInput,
+          onClick = onScrollToResult,
+        )
+      }
     }
   }
 
@@ -710,5 +781,45 @@ fun GradeCalculatorScreen(
       onNudgeExam = viewModel::nudgeSubjectExam,
       onDismiss = { showFocusSheet = false },
     )
+  }
+}
+
+private suspend fun scrollCardComfortably(
+  listState: LazyListState,
+  lazyItemIndex: Int,
+  topSafePx: Int,
+  bottomSafePx: Int,
+  onlyIfClipped: Boolean,
+) {
+  suspend fun centerItemIfNeeded(allowWhenVisible: Boolean) {
+    val info = listState.layoutInfo
+    val itemInfo = info.visibleItemsInfo.firstOrNull { it.index == lazyItemIndex } ?: return
+    val vpStart = info.viewportStartOffset + topSafePx
+    val vpEnd = info.viewportEndOffset - bottomSafePx
+    val vpHeight = vpEnd - vpStart
+    if (vpHeight <= 0) return
+
+    val fullyInside = itemInfo.offset >= vpStart && (itemInfo.offset + itemInfo.size) <= vpEnd
+    if (onlyIfClipped && fullyInside) return
+    if (!allowWhenVisible && fullyInside) return
+
+    val targetOffset =
+      if (itemInfo.size <= vpHeight) {
+        vpStart + (vpHeight - itemInfo.size) / 2
+      } else {
+        vpStart
+      }
+    val delta = (itemInfo.offset - targetOffset).toFloat()
+    if (abs(delta) > 8f) {
+      listState.animateScrollBy(delta)
+    }
+  }
+
+  val visible = listState.layoutInfo.visibleItemsInfo.any { it.index == lazyItemIndex }
+  if (!visible) {
+    listState.animateScrollToItem(lazyItemIndex)
+    centerItemIfNeeded(allowWhenVisible = true)
+  } else {
+    centerItemIfNeeded(allowWhenVisible = !onlyIfClipped)
   }
 }
