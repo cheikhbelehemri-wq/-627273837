@@ -38,11 +38,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.HistoryEdu
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.TrackChanges
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +68,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -80,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AcademicLevel
 import com.example.data.EducationCycle
+import com.example.data.Trimester
 import com.example.ui.theme.HeaderBadgeAmber
 import com.example.ui.theme.HeaderEndDark
 import com.example.ui.theme.HeaderEndLight
@@ -95,11 +100,16 @@ import com.example.ui.theme.HeroTealOrb
 fun HeaderSection(
   isDark: Boolean,
   currentCycle: EducationCycle,
+  currentTrimester: Trimester,
   currentLevel: AcademicLevel,
   availableLevels: List<AcademicLevel>,
   onToggleTheme: () -> Unit,
   onSelectCycle: (EducationCycle) -> Unit,
+  onSelectTrimester: (Trimester) -> Unit,
   onSelectLevel: (String) -> Unit,
+  onOpenTargetExam: () -> Unit,
+  onOpenOfficialExam: () -> Unit,
+  onOpenAnnualHistory: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   var showLevelSheet by remember { mutableStateOf(false) }
@@ -158,9 +168,9 @@ fun HeaderSection(
           .widthIn(max = 960.dp)
           .align(Alignment.Center)
           .padding(horizontal = 18.dp)
-          .padding(top = 14.dp, bottom = 20.dp),
+          .padding(top = 14.dp, bottom = 18.dp),
     ) {
-      // Top Bar: Glassmorphic 3D Crest + Clean Title + Theme Toggle
+      // Top Bar: Crest + Clean Title + Theme Toggle
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -175,7 +185,7 @@ fun HeaderSection(
             shape = RoundedCornerShape(18.dp),
             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
             shadowElevation = 6.dp,
-            modifier = Modifier.size(52.dp),
+            modifier = Modifier.size(50.dp),
           ) {
             Image(
               painter = painterResource(id = R.drawable.img_academic_crest_1797010499051),
@@ -245,7 +255,7 @@ fun HeaderSection(
         }
       }
 
-      Spacer(modifier = Modifier.height(18.dp))
+      Spacer(modifier = Modifier.height(16.dp))
 
       // Fluid Segmented Cycle Selector
       SegmentedCycleSelector(
@@ -257,7 +267,7 @@ fun HeaderSection(
         },
       )
 
-      Spacer(modifier = Modifier.height(12.dp))
+      Spacer(modifier = Modifier.height(10.dp))
 
       // Clean Level Selector Pill
       Surface(
@@ -272,7 +282,7 @@ fun HeaderSection(
             .testTag("level_selector_button"),
       ) {
         Row(
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -310,6 +320,106 @@ fun HeaderSection(
             tint = Color.White.copy(alpha = 0.8f),
           )
         }
+      }
+
+      Spacer(modifier = Modifier.height(10.dp))
+
+      // 3-Trimester Pill Row
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Trimester.entries.forEach { trimester ->
+          val isSelected = trimester == currentTrimester
+          Surface(
+            onClick = {
+              haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              onSelectTrimester(trimester)
+            },
+            shape = RoundedCornerShape(13.dp),
+            color =
+              if (isSelected) {
+                if (isDark) MaterialTheme.colorScheme.primary else Color.White
+              } else {
+                Color.White.copy(alpha = if (isDark) 0.10f else 0.14f)
+              },
+            border =
+              if (isSelected) {
+                null
+              } else {
+                BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+              },
+            modifier =
+              Modifier
+                .weight(1f)
+                .minimumInteractiveComponentSize()
+                .testTag("trimester_tab_${trimester.key}"),
+          ) {
+            Box(
+              modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 6.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(
+                text = trimester.displayName,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                color =
+                  when {
+                    isSelected && !isDark -> MaterialTheme.colorScheme.primary
+                    isSelected && isDark -> Color.White
+                    else -> Color.White.copy(alpha = 0.9f)
+                  },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+          }
+        }
+      }
+
+      Spacer(modifier = Modifier.height(10.dp))
+
+      // Integrated Frosted Hero Tool Capsules (replaces stacked middle button bars)
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        HeroToolCapsule(
+          icon = Icons.Rounded.TrackChanges,
+          label = stringResource(R.string.tool_target_exam),
+          tint = HeaderBadgeAmber,
+          isDark = isDark,
+          onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onOpenTargetExam()
+          },
+          testTag = "tool_target_exam_btn",
+          modifier = Modifier.weight(1f),
+        )
+        HeroToolCapsule(
+          icon = Icons.Rounded.HistoryEdu,
+          label = stringResource(R.string.tool_official_exam),
+          tint = Color(0xFF34D399),
+          isDark = isDark,
+          onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onOpenOfficialExam()
+          },
+          testTag = "tool_official_exam_btn",
+          modifier = Modifier.weight(1f),
+        )
+        HeroToolCapsule(
+          icon = Icons.Rounded.AutoGraph,
+          label = stringResource(R.string.tool_annual_history),
+          tint = Color(0xFF60A5FA),
+          isDark = isDark,
+          onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onOpenAnnualHistory()
+          },
+          testTag = "tool_annual_history_btn",
+          modifier = Modifier.weight(1f),
+        )
       }
     }
   }
@@ -390,6 +500,47 @@ fun HeaderSection(
           }
         }
       }
+    }
+  }
+}
+
+@Composable
+private fun HeroToolCapsule(
+  icon: ImageVector,
+  label: String,
+  tint: Color,
+  isDark: Boolean,
+  onClick: () -> Unit,
+  testTag: String,
+  modifier: Modifier = Modifier,
+) {
+  Surface(
+    onClick = onClick,
+    shape = CircleShape,
+    color = Color.Black.copy(alpha = if (isDark) 0.34f else 0.22f),
+    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+    modifier = modifier.minimumInteractiveComponentSize().testTag(testTag),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.Center,
+    ) {
+      Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = tint,
+        modifier = Modifier.size(15.dp),
+      )
+      Spacer(modifier = Modifier.width(5.dp))
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.ExtraBold,
+        color = Color.White,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
     }
   }
 }

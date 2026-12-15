@@ -16,10 +16,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,23 +26,24 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,7 +61,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -73,6 +71,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -84,9 +83,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.EducationCycle
+import com.example.data.GradeCalculatorLogic
 import com.example.data.GradeInsights
 import com.example.data.MentionTier
 import com.example.ui.SubjectCardUiState
+import com.example.ui.theme.CyanTertiary
+import com.example.ui.theme.CyanTertiaryContainer
+import com.example.ui.theme.DarkCyanTertiaryContainer
 import com.example.ui.theme.HeaderBadgeAmber
 import com.example.ui.theme.MentionExcellenceBgDark
 import com.example.ui.theme.MentionExcellenceBgLight
@@ -112,27 +115,17 @@ private val ChartCardShape = RoundedCornerShape(24.dp)
 private val ResultCardShape = RoundedCornerShape(28.dp)
 private val InsightsPanelShape = RoundedCornerShape(18.dp)
 private val IconContainerShape = RoundedCornerShape(10.dp)
-private val ContactIconShape = RoundedCornerShape(14.dp)
-private val ContactBadgeShape = RoundedCornerShape(12.dp)
+private val ResultActionShape = RoundedCornerShape(14.dp)
 private val PassThresholdDashEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f), 0f)
-private val InstagramGradientBrush =
-  Brush.linearGradient(
-    colors =
-      listOf(
-        Color(0xFFF58529),
-        Color(0xFFDD2A7B),
-        Color(0xFF8134AF),
-        Color(0xFF515BD4),
-      ),
-  )
 
 @Composable
-private fun mentionAccentColor(tier: MentionTier): Color =
+fun mentionAccentColor(tier: MentionTier): Color =
   when (tier) {
     MentionTier.WAITING -> MaterialTheme.colorScheme.onSurfaceVariant
     MentionTier.EXCELLENCE -> MentionExcellenceColor
     MentionTier.VERY_GOOD -> MentionVeryGoodColor
     MentionTier.GOOD -> MentionGoodColor
+    MentionTier.FAIR -> CyanTertiary
     MentionTier.PASS -> MentionPassColor
     MentionTier.FAIL -> MentionFailColor
   }
@@ -144,6 +137,7 @@ private fun mentionContainerTint(tier: MentionTier, isDark: Boolean): Color =
     MentionTier.EXCELLENCE -> if (isDark) MentionExcellenceBgDark else MentionExcellenceBgLight
     MentionTier.VERY_GOOD -> if (isDark) MentionVeryGoodBgDark else MentionVeryGoodBgLight
     MentionTier.GOOD -> if (isDark) MentionGoodBgDark else MentionGoodBgLight
+    MentionTier.FAIR -> if (isDark) DarkCyanTertiaryContainer else CyanTertiaryContainer
     MentionTier.PASS -> if (isDark) MentionPassBgDark else MentionPassBgLight
     MentionTier.FAIL -> if (isDark) MentionFailBgDark else MentionFailBgLight
   }
@@ -303,6 +297,12 @@ fun SubjectPerformanceChartCard(
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
           enteredSubjects.forEach { sub ->
             val barColor = if (sub.isPassing) colorScheme.secondary else colorScheme.error
+            val animatedWidth by
+              animateFloatAsState(
+                targetValue = sub.progressFraction,
+                animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+                label = "chart_bar_${sub.definition.id}",
+              )
             Row(
               modifier = Modifier.fillMaxWidth(),
               verticalAlignment = Alignment.CenterVertically,
@@ -335,11 +335,11 @@ fun SubjectPerformanceChartCard(
                       )
                     },
               ) {
-                if (sub.progressFraction > 0f) {
+                if (animatedWidth > 0f) {
                   Box(
                     modifier =
                       Modifier
-                        .fillMaxWidth(sub.progressFraction)
+                        .fillMaxWidth(animatedWidth)
                         .fillMaxHeight()
                         .clip(CircleShape)
                         .background(barColor),
@@ -369,14 +369,21 @@ fun FinalResultCard(
   cycle: EducationCycle,
   levelName: String,
   maxScoreInt: Int,
+  finalAverage: Double,
   formattedFinalAverage: String,
   mentionTier: MentionTier,
   gradeInsights: GradeInsights,
   hasAnyInput: Boolean,
   isDark: Boolean,
+  onSaveSnapshot: () -> Unit,
+  onExportPng: () -> Unit,
+  onExportPdf: () -> Unit,
+  onCopyResult: () -> Unit,
+  onShareResult: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val colorScheme = MaterialTheme.colorScheme
+  val haptics = LocalHapticFeedback.current
   val accentColor = mentionAccentColor(mentionTier)
   val tintBg = mentionContainerTint(mentionTier, isDark)
   val headerTint =
@@ -388,7 +395,6 @@ fun FinalResultCard(
   val borderColor =
     if (hasAnyInput) accentColor.copy(alpha = 0.55f) else colorScheme.outline
 
-  // Draw-phase-only animation state: avoids recomposing Text/Column while gauge sweeps
   val animatedProgressState =
     animateFloatAsState(
       targetValue = gradeInsights.ratioFloat,
@@ -396,12 +402,29 @@ fun FinalResultCard(
       label = "gauge_sweep",
     )
 
-  // One-shot sparkle burst animation when achieving Excellence
+  val animatedAverage =
+    animateFloatAsState(
+      targetValue = if (hasAnyInput) finalAverage.toFloat() else 0f,
+      animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+      label = "final_avg_roll",
+    )
+  val displayedAverage =
+    if (hasAnyInput) {
+      GradeCalculatorLogic.formatScore(animatedAverage.value.toDouble())
+    } else {
+      formattedFinalAverage
+    }
+
+  val isPassingOrAbove =
+    hasAnyInput && mentionTier != MentionTier.FAIL && mentionTier != MentionTier.WAITING
   val sparkleProgress = remember { Animatable(0f) }
-  LaunchedEffect(mentionTier) {
-    if (mentionTier == MentionTier.EXCELLENCE) {
+  LaunchedEffect(mentionTier, isPassingOrAbove) {
+    if (mentionTier == MentionTier.EXCELLENCE || isPassingOrAbove) {
       sparkleProgress.snapTo(0f)
-      sparkleProgress.animateTo(1f, animationSpec = tween(760, easing = FastOutSlowInEasing))
+      sparkleProgress.animateTo(
+        targetValue = 1f,
+        animationSpec = tween(durationMillis = 820, easing = FastOutSlowInEasing),
+      )
     } else {
       sparkleProgress.snapTo(0f)
     }
@@ -420,7 +443,7 @@ fun FinalResultCard(
           .fillMaxWidth()
           .drawWithCache {
             val bgBrush = Brush.verticalGradient(colors = listOf(headerTint, colorScheme.surface))
-            val glowCenter = Offset(size.width * 0.5f, size.height * 0.28f)
+            val glowCenter = Offset(size.width * 0.5f, size.height * 0.25f)
             val glowRadius = (size.width * 0.45f).coerceAtLeast(1f)
             val glowBrush =
               Brush.radialGradient(
@@ -457,7 +480,6 @@ fun FinalResultCard(
 
       Spacer(modifier = Modifier.height(16.dp))
 
-      // Redesigned Circular Average Gauge: zero clipping, inner dial face, 50% pass tick, centered typography
       val trackColor = colorScheme.surfaceVariant
       val primaryArcColor = colorScheme.primary
       val surfaceDotInner = colorScheme.surface
@@ -486,7 +508,6 @@ fun FinalResultCard(
               val tickOuter = Offset(center.x, center.y + radius + strokeWidth * 0.65f)
 
               onDrawBehind {
-                // Background track ring
                 drawArc(
                   color = trackColor,
                   startAngle = -90f,
@@ -497,7 +518,6 @@ fun FinalResultCard(
                   style = trackStroke,
                 )
 
-                // Subtle 50% passing threshold tick at the bottom (180 deg from top)
                 drawLine(
                   color = passTickColor,
                   start = tickInner,
@@ -510,7 +530,6 @@ fun FinalResultCard(
                 if (progress > 0f) {
                   val sweep = 360f * progress
 
-                  // Soft outer halo glow within safe inset bounds
                   drawArc(
                     color = accentColor.copy(alpha = 0.20f),
                     startAngle = -90f,
@@ -521,7 +540,6 @@ fun FinalResultCard(
                     style = haloStroke,
                   )
 
-                  // Multi-stop gradient arc starting cleanly at 12 o'clock (-90 deg)
                   rotate(degrees = -90f, pivot = center) {
                     drawArc(
                       brush = arcGradient,
@@ -534,40 +552,36 @@ fun FinalResultCard(
                     )
                   }
 
-                  // Glowing tip indicator riding the arc endpoint
                   val tipRadians = ((-90f + sweep) * PI / 180.0)
                   val tipOffset =
                     Offset(
                       x = center.x + (radius * cos(tipRadians)).toFloat(),
                       y = center.y + (radius * sin(tipRadians)).toFloat(),
                     )
-                  drawCircle(
-                    color = accentColor,
-                    radius = 7.5.dp.toPx(),
-                    center = tipOffset,
-                  )
-                  drawCircle(
-                    color = surfaceDotInner,
-                    radius = 3.5.dp.toPx(),
-                    center = tipOffset,
-                  )
+                  drawCircle(color = accentColor, radius = 7.5.dp.toPx(), center = tipOffset)
+                  drawCircle(color = surfaceDotInner, radius = 3.5.dp.toPx(), center = tipOffset)
                 }
 
-                // Celebration sparkle burst inside safe outer margin
                 val sp = sparkleProgress.value
                 if (sp > 0f && sp < 1f) {
                   val alpha = (1f - sp).coerceIn(0f, 1f)
-                  val sparkleCount = 8
+                  val isExcellence = mentionTier == MentionTier.EXCELLENCE
+                  val sparkleCount = if (isExcellence) 12 else 8
                   for (i in 0 until sparkleCount) {
-                    val angle = (i * (360f / sparkleCount)) * (PI / 180.0)
-                    val dist = radius + 8.dp.toPx() + (sp * 9.dp.toPx())
+                    val angle = (i * (360f / sparkleCount) + sp * 18f) * (PI / 180.0)
+                    val dist = radius + 6.dp.toPx() + (sp * 11.dp.toPx())
                     val pos =
                       Offset(
                         x = center.x + (dist * cos(angle)).toFloat(),
                         y = center.y + (dist * sin(angle)).toFloat(),
                       )
-                    val starSize = 4.5.dp.toPx() * (1f - sp * 0.4f)
-                    val starColor = if (i % 2 == 0) HeaderBadgeAmber else accentColor
+                    val starSize = (if (isExcellence) 5.5.dp else 4.dp).toPx() * (1f - sp * 0.35f)
+                    val starColor =
+                      when (i % 3) {
+                        0 -> HeaderBadgeAmber
+                        1 -> accentColor
+                        else -> MentionGoodColor
+                      }
                     val starPath =
                       Path().apply {
                         moveTo(pos.x, pos.y - starSize)
@@ -587,7 +601,6 @@ fun FinalResultCard(
             },
         contentAlignment = Alignment.Center,
       ) {
-        // Dedicated inner circular dial face for balanced centering and crisp contrast
         Box(
           modifier =
             Modifier
@@ -610,7 +623,7 @@ fun FinalResultCard(
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-              text = formattedFinalAverage,
+              text = displayedAverage,
               fontFamily = MaterialTheme.typography.displayLarge.fontFamily,
               fontWeight = FontWeight.Black,
               fontSize = 34.sp,
@@ -674,7 +687,6 @@ fun FinalResultCard(
 
       Spacer(modifier = Modifier.height(14.dp))
 
-      // Expanded & Detailed Grade Remarks Panel
       Surface(
         modifier = Modifier.fillMaxWidth().testTag("grade_insights_panel"),
         shape = InsightsPanelShape,
@@ -716,6 +728,23 @@ fun FinalResultCard(
             color = colorScheme.onSurfaceVariant,
           )
 
+          gradeInsights.rescueDeltaHint?.let { rescue ->
+            Surface(
+              shape = ResultActionShape,
+              color = colorScheme.errorContainer.copy(alpha = 0.7f),
+              border = BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.35f)),
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text(
+                text = rescue,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = colorScheme.error,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+              )
+            }
+          }
+
           if (hasAnyInput) {
             FlowRow(
               horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -739,6 +768,58 @@ fun FinalResultCard(
                   bgColor = colorScheme.surface,
                   textColor = colorScheme.onSurfaceVariant,
                 )
+              }
+            }
+
+            if (gradeInsights.topBoostSubjects.isNotEmpty()) {
+              Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.RocketLaunch,
+                    contentDescription = null,
+                    tint = colorScheme.primary,
+                    modifier = Modifier.size(15.dp),
+                  )
+                  Text(
+                    text = stringResource(R.string.insights_boost_title),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colorScheme.primary,
+                  )
+                }
+                gradeInsights.topBoostSubjects.forEach { boost ->
+                  Surface(
+                    shape = ResultActionShape,
+                    color = colorScheme.surface.copy(alpha = 0.85f),
+                    border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth(),
+                  ) {
+                    Row(
+                      modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                      horizontalArrangement = Arrangement.SpaceBetween,
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      Text(
+                        text = "${boost.subjectName} (×${boost.coeff})",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 6.dp),
+                      )
+                      Text(
+                        text = boost.gainPerTwoPointsText,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = colorScheme.secondary,
+                      )
+                    }
+                  }
+                }
               }
             }
 
@@ -781,6 +862,117 @@ fun FinalResultCard(
           }
         }
       }
+
+      Spacer(modifier = Modifier.height(14.dp))
+      HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.7f))
+      Spacer(modifier = Modifier.height(12.dp))
+
+      // Built-in Integrated Result Actions Strip
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        IntegratedResultAction(
+          icon = Icons.Rounded.BookmarkAdd,
+          label = stringResource(R.string.result_save_short),
+          tint = colorScheme.primary,
+          bgColor = colorScheme.primaryContainer,
+          onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onSaveSnapshot()
+          },
+          testTag = "result_save_button",
+          modifier = Modifier.weight(1f),
+        )
+        IntegratedResultAction(
+          icon = Icons.Rounded.Image,
+          label = stringResource(R.string.result_png_short),
+          tint = colorScheme.secondary,
+          bgColor = colorScheme.secondaryContainer,
+          onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onExportPng()
+          },
+          testTag = "result_png_button",
+          modifier = Modifier.weight(1f),
+        )
+        IntegratedResultAction(
+          icon = Icons.Rounded.PictureAsPdf,
+          label = stringResource(R.string.result_pdf_short),
+          tint = colorScheme.tertiary,
+          bgColor = colorScheme.tertiaryContainer,
+          onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onExportPdf()
+          },
+          testTag = "result_pdf_button",
+          modifier = Modifier.weight(1f),
+        )
+        IntegratedResultAction(
+          icon = Icons.Rounded.ContentCopy,
+          label = stringResource(R.string.result_copy_short),
+          tint = colorScheme.onSurface,
+          bgColor = colorScheme.surfaceVariant,
+          onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onCopyResult()
+          },
+          testTag = "copy_button",
+          modifier = Modifier.weight(1f),
+        )
+        IntegratedResultAction(
+          icon = Icons.Rounded.Share,
+          label = stringResource(R.string.result_share_short),
+          tint = colorScheme.onSurface,
+          bgColor = colorScheme.surfaceVariant,
+          onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onShareResult()
+          },
+          testTag = "share_button",
+          modifier = Modifier.weight(1f),
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun IntegratedResultAction(
+  icon: ImageVector,
+  label: String,
+  tint: Color,
+  bgColor: Color,
+  onClick: () -> Unit,
+  testTag: String,
+  modifier: Modifier = Modifier,
+) {
+  Surface(
+    onClick = onClick,
+    shape = ResultActionShape,
+    color = bgColor,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+    modifier = modifier.minimumInteractiveComponentSize().testTag(testTag),
+  ) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 2.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+      Icon(
+        imageVector = icon,
+        contentDescription = label,
+        tint = tint,
+        modifier = Modifier.size(17.dp),
+      )
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.ExtraBold,
+        color = tint,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
     }
   }
 }
@@ -810,7 +1002,7 @@ private fun InsightCountChip(
 
 @Composable
 private fun InsightDetailRow(
-  icon: androidx.compose.ui.graphics.vector.ImageVector,
+  icon: ImageVector,
   tint: Color,
   label: String,
   value: String,
@@ -830,255 +1022,5 @@ private fun InsightDetailRow(
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurface,
     )
-  }
-}
-
-@Composable
-fun StickyLiveResultBar(
-  formattedFinalAverage: String,
-  ratioFloat: Float,
-  percentageText: String,
-  maxScoreInt: Int,
-  mentionTier: MentionTier,
-  hasAnyInput: Boolean,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  val colorScheme = MaterialTheme.colorScheme
-  val accentColor = if (hasAnyInput) mentionAccentColor(mentionTier) else colorScheme.primary
-  val trackColor = colorScheme.surfaceVariant
-  val dialBgColor = colorScheme.surface
-
-  // Draw-phase-only progress animation for the bottom mini circular gauge
-  val animatedProgressState =
-    animateFloatAsState(
-      targetValue = ratioFloat,
-      animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
-      label = "sticky_gauge_sweep",
-    )
-
-  Surface(
-    modifier =
-      modifier
-        .fillMaxWidth()
-        .testTag("sticky_result_bar"),
-    color = colorScheme.surface.copy(alpha = 0.97f),
-    shadowElevation = 10.dp,
-  ) {
-    Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
-      HorizontalDivider(color = colorScheme.outline)
-      Row(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .widthIn(max = 960.dp)
-            .align(Alignment.CenterHorizontally)
-            .minimumInteractiveComponentSize()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Row(
-          modifier = Modifier.weight(1f).padding(end = 12.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          Box(
-            modifier =
-              Modifier
-                .size(10.dp)
-                .clip(CircleShape)
-                .background(
-                  if (hasAnyInput) accentColor else colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                ),
-          )
-          Column(modifier = Modifier.weight(1f)) {
-            Text(
-              text = stringResource(R.string.sticky_live_scale_format, maxScoreInt),
-              style = MaterialTheme.typography.labelSmall,
-              color = colorScheme.onSurfaceVariant,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-              text =
-                if (hasAnyInput) {
-                  "${mentionTier.stickyText} • $percentageText"
-                } else {
-                  mentionTier.stickyText
-                },
-              style = MaterialTheme.typography.labelLarge,
-              fontWeight = FontWeight.ExtraBold,
-              color = if (hasAnyInput) accentColor else colorScheme.onSurface,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-          }
-        }
-
-        // Balanced Circular Mini-Gauge with centered score and zero clipping
-        Box(
-          modifier =
-            Modifier
-              .size(56.dp)
-              .drawWithCache {
-                val strokeWidth = 4.5.dp.toPx()
-                val safeInset = 3.dp.toPx()
-                val diameter = (size.minDimension - safeInset * 2f).coerceAtLeast(1f)
-                val radius = diameter / 2f
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val arcTopLeft = Offset(center.x - radius, center.y - radius)
-                val arcSize = Size(diameter, diameter)
-                val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                onDrawBehind {
-                  drawCircle(color = dialBgColor, radius = radius - strokeWidth * 0.45f, center = center)
-                  drawArc(
-                    color = trackColor,
-                    startAngle = -90f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = arcTopLeft,
-                    size = arcSize,
-                    style = stroke,
-                  )
-                  val progress = animatedProgressState.value
-                  if (progress > 0f) {
-                    drawArc(
-                      color = accentColor,
-                      startAngle = -90f,
-                      sweepAngle = 360f * progress,
-                      useCenter = false,
-                      topLeft = arcTopLeft,
-                      size = arcSize,
-                      style = stroke,
-                    )
-                  }
-                }
-              },
-          contentAlignment = Alignment.Center,
-        ) {
-          Text(
-            text = formattedFinalAverage,
-            fontFamily = MaterialTheme.typography.titleLarge.fontFamily,
-            fontWeight = FontWeight.Black,
-            fontSize = 13.sp,
-            lineHeight = 15.sp,
-            color = if (hasAnyInput) accentColor else colorScheme.onSurface,
-            maxLines = 1,
-            softWrap = false,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 4.dp).testTag("sticky_average_text"),
-          )
-        }
-      }
-    }
-  }
-}
-
-@Composable
-fun DeveloperContactCard(
-  onOpenInstagram: () -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  val haptics = LocalHapticFeedback.current
-  val colorScheme = MaterialTheme.colorScheme
-
-  Surface(
-    onClick = {
-      haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-      onOpenInstagram()
-    },
-    modifier =
-      modifier
-        .fillMaxWidth()
-        .minimumInteractiveComponentSize()
-        .testTag("instagram_contact_button"),
-    shape = SummaryCardShape,
-    color = colorScheme.surface,
-    border = BorderStroke(1.dp, colorScheme.outline),
-  ) {
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-      Row(
-        modifier = Modifier.weight(1f).padding(end = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        Box(
-          modifier =
-            Modifier
-              .size(44.dp)
-              .clip(ContactIconShape)
-              .background(brush = InstagramGradientBrush),
-          contentAlignment = Alignment.Center,
-        ) {
-          Canvas(modifier = Modifier.size(22.dp)) {
-            val stroke = 2.dp.toPx()
-            drawRoundRect(
-              color = Color.White,
-              topLeft = Offset(stroke * 0.5f, stroke * 0.5f),
-              size = Size(size.width - stroke, size.height - stroke),
-              cornerRadius = CornerRadius(size.width * 0.28f, size.width * 0.28f),
-              style = Stroke(width = stroke),
-            )
-            drawCircle(
-              color = Color.White,
-              radius = size.minDimension * 0.23f,
-              style = Stroke(width = stroke),
-            )
-            drawCircle(
-              color = Color.White,
-              radius = stroke * 0.65f,
-              center = Offset(size.width * 0.74f, size.height * 0.26f),
-            )
-          }
-        }
-
-        Column(modifier = Modifier.weight(1f)) {
-          Text(
-            text = stringResource(R.string.developer_contact_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.ExtraBold,
-            color = colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-          Text(
-            text = stringResource(R.string.developer_contact_subtitle),
-            style = MaterialTheme.typography.labelSmall,
-            color = colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-      }
-
-      Row(
-        modifier =
-          Modifier
-            .clip(ContactBadgeShape)
-            .background(brush = InstagramGradientBrush)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-      ) {
-        Text(
-          text = stringResource(R.string.developer_instagram_handle),
-          style = MaterialTheme.typography.labelMedium,
-          fontWeight = FontWeight.ExtraBold,
-          color = Color.White,
-        )
-        Icon(
-          imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-          contentDescription = stringResource(R.string.cd_instagram_contact),
-          tint = Color.White,
-          modifier = Modifier.size(15.dp),
-        )
-      }
-    }
   }
 }

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,18 +32,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -56,7 +58,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -67,24 +68,33 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.EducationCycle
+import com.example.data.PrimaryCalculationMode
 import com.example.ui.OptionalToggleItem
 
 private val FormulaCardShape = RoundedCornerShape(20.dp)
 private val FormulaIconShape = RoundedCornerShape(10.dp)
-private val ActionPillShape = RoundedCornerShape(14.dp)
+private val NoticeBannerShape = RoundedCornerShape(14.dp)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FormulaAndOptionalCard(
   cycle: EducationCycle,
   maxScoreInt: Int,
+  primaryMode: PrimaryCalculationMode,
+  tpOralEnabled: Boolean,
+  projectsBonusEnabled: Boolean,
+  isFirstYearT1Notice: Boolean,
   optionalToggles: List<OptionalToggleItem>,
   activeOptionalsCount: Int,
+  onSetPrimaryMode: (PrimaryCalculationMode) -> Unit,
+  onToggleTpOral: () -> Unit,
+  onToggleProjectsBonus: () -> Unit,
   onToggleOptional: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   var expanded by remember { mutableStateOf(false) }
   val haptics = LocalHapticFeedback.current
+  val colorScheme = MaterialTheme.colorScheme
   val chevronRotation by
     animateFloatAsState(
       targetValue = if (expanded) 180f else 0f,
@@ -95,11 +105,10 @@ fun FormulaAndOptionalCard(
   Surface(
     modifier = modifier.fillMaxWidth(),
     shape = FormulaCardShape,
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    color = colorScheme.surface,
+    border = BorderStroke(1.dp, colorScheme.outline),
   ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-      // Compact uncluttered header row
       Row(
         modifier =
           Modifier
@@ -124,13 +133,13 @@ fun FormulaAndOptionalCard(
               Modifier
                 .size(34.dp)
                 .clip(FormulaIconShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
+                .background(colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
           ) {
             Icon(
               imageVector = Icons.Rounded.Tune,
               contentDescription = null,
-              tint = MaterialTheme.colorScheme.primary,
+              tint = colorScheme.primary,
               modifier = Modifier.size(18.dp),
             )
           }
@@ -138,14 +147,22 @@ fun FormulaAndOptionalCard(
             Text(
               text = stringResource(R.string.formula_drawer_title),
               style = MaterialTheme.typography.titleMedium,
-              color = MaterialTheme.colorScheme.onSurface,
+              color = colorScheme.onSurface,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
+            val subText =
+              if (cycle == EducationCycle.PRIMARY) {
+                "${stringResource(R.string.scale_label_format, maxScoreInt)} • ${primaryMode.title}"
+              } else {
+                "${stringResource(R.string.scale_label_format, maxScoreInt)} • $activeOptionalsCount/${optionalToggles.size}"
+              }
             Text(
-              text = "${stringResource(R.string.scale_label_format, maxScoreInt)} • $activeOptionalsCount/${optionalToggles.size}",
+              text = subText,
               style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              color = colorScheme.onSurfaceVariant,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
             )
           }
         }
@@ -153,12 +170,38 @@ fun FormulaAndOptionalCard(
         Icon(
           imageVector = Icons.Rounded.ExpandMore,
           contentDescription = null,
-          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+          tint = colorScheme.onSurfaceVariant,
           modifier = Modifier.rotate(chevronRotation),
         )
       }
 
-      // Progressive Disclosure Drawer Content
+      if (isFirstYearT1Notice) {
+        Surface(
+          shape = NoticeBannerShape,
+          color = colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+          border = BorderStroke(1.dp, colorScheme.tertiary.copy(alpha = 0.35f)),
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 12.dp),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Info,
+              contentDescription = null,
+              tint = colorScheme.tertiary,
+              modifier = Modifier.padding(top = 1.dp).size(16.dp),
+            )
+            Text(
+              text = stringResource(R.string.primary_1ap_t1_notice),
+              style = MaterialTheme.typography.labelSmall,
+              color = colorScheme.onTertiaryContainer,
+            )
+          }
+        }
+      }
+
       AnimatedVisibility(
         visible = expanded,
         enter = fadeIn(tween(200)) + expandVertically(),
@@ -167,27 +210,119 @@ fun FormulaAndOptionalCard(
         Column(
           modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 14.dp),
         ) {
-          HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+          HorizontalDivider(color = colorScheme.outline)
           Spacer(modifier = Modifier.height(10.dp))
 
           Text(
             text = cycle.officialRef,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
+            color = colorScheme.primary,
           )
           Spacer(modifier = Modifier.height(4.dp))
           Text(
-            text = cycle.formulaDescription,
+            text =
+              if (cycle == EducationCycle.PRIMARY) {
+                primaryMode.subtitle
+              } else {
+                cycle.formulaDescription
+              },
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = colorScheme.onSurfaceVariant,
           )
+
+          Spacer(modifier = Modifier.height(12.dp))
+
+          if (cycle == EducationCycle.PRIMARY) {
+            Text(
+              text = stringResource(R.string.primary_mode_selector_title),
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.Bold,
+              color = colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+              PrimaryCalculationMode.entries.forEach { mode ->
+                val selected = mode == primaryMode
+                Surface(
+                  onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSetPrimaryMode(mode)
+                  },
+                  shape = NoticeBannerShape,
+                  color =
+                    if (selected) colorScheme.primaryContainer else colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                  border =
+                    BorderStroke(
+                      1.dp,
+                      if (selected) colorScheme.primary else colorScheme.outline,
+                    ),
+                  modifier =
+                    Modifier
+                      .fillMaxWidth()
+                      .minimumInteractiveComponentSize()
+                      .testTag("primary_mode_${mode.key}"),
+                ) {
+                  Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                  ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                      Text(
+                        text = mode.title,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (selected) colorScheme.primary else colorScheme.onSurface,
+                      )
+                      Text(
+                        text = mode.subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colorScheme.onSurfaceVariant,
+                      )
+                    }
+                    if (selected) {
+                      Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                      )
+                    }
+                  }
+                }
+              }
+            }
+
+            if (primaryMode == PrimaryCalculationMode.EXAMS_ONLY) {
+              Spacer(modifier = Modifier.height(8.dp))
+              Text(
+                text = stringResource(R.string.primary_awakening_notice),
+                style = MaterialTheme.typography.labelSmall,
+                color = colorScheme.onSurfaceVariant,
+              )
+            }
+          } else {
+            SettingToggleRow(
+              label = stringResource(R.string.tp_oral_toggle_label),
+              checked = tpOralEnabled,
+              onToggle = onToggleTpOral,
+              testTag = "toggle_tp_oral",
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            SettingToggleRow(
+              label = stringResource(R.string.projects_toggle_label),
+              checked = projectsBonusEnabled,
+              onToggle = onToggleProjectsBonus,
+              testTag = "toggle_projects_bonus",
+            )
+          }
 
           if (optionalToggles.isNotEmpty()) {
             Spacer(modifier = Modifier.height(12.dp))
             Text(
               text = stringResource(R.string.optional_subjects_hint),
               style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              color = colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(8.dp))
             FlowRow(
@@ -207,6 +342,39 @@ fun FormulaAndOptionalCard(
           }
         }
       }
+    }
+  }
+}
+
+@Composable
+private fun SettingToggleRow(
+  label: String,
+  checked: Boolean,
+  onToggle: () -> Unit,
+  testTag: String,
+) {
+  val colorScheme = MaterialTheme.colorScheme
+  Surface(
+    onClick = onToggle,
+    shape = NoticeBannerShape,
+    color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+    modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag(testTag),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelLarge,
+        color = colorScheme.onSurface,
+        modifier = Modifier.weight(1f).padding(end = 8.dp),
+      )
+      Switch(
+        checked = checked,
+        onCheckedChange = { onToggle() },
+      )
     }
   }
 }
@@ -281,120 +449,219 @@ private fun OptionalSubjectChip(
 }
 
 @Composable
-fun QuickActionsRow(
+fun SubjectsSectionHeader(
+  autoAdvanceEnabled: Boolean,
+  onToggleAutoAdvance: () -> Unit,
+  onOpenFocusMode: () -> Unit,
   onFillDemo: () -> Unit,
   onResetAll: () -> Unit,
-  onCopyResult: () -> Unit,
-  onShareResult: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val haptics = LocalHapticFeedback.current
+  val colorScheme = MaterialTheme.colorScheme
+  var showOverflowMenu by remember { mutableStateOf(false) }
+
   Row(
     modifier = modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.SpaceBetween,
   ) {
-    ActionPillButton(
-      label = stringResource(R.string.btn_demo_grades),
-      icon = Icons.Rounded.Bolt,
-      containerColor = MaterialTheme.colorScheme.primaryContainer,
-      contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-      onClick = {
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        onFillDemo()
-      },
-      testTag = "demo_button",
-      modifier = Modifier.weight(1.25f),
-    )
-    ActionPillButton(
-      label = stringResource(R.string.btn_reset_all),
-      icon = Icons.Rounded.DeleteSweep,
-      containerColor = MaterialTheme.colorScheme.errorContainer,
-      contentColor = MaterialTheme.colorScheme.error,
-      onClick = {
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        onResetAll()
-      },
-      testTag = "reset_button",
-      modifier = Modifier.weight(1.1f),
-    )
-    ActionPillButton(
-      label = stringResource(R.string.btn_copy_result),
-      icon = Icons.Rounded.ContentCopy,
-      containerColor = MaterialTheme.colorScheme.secondaryContainer,
-      contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-      onClick = {
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        onCopyResult()
-      },
-      testTag = "copy_button",
-      modifier = Modifier.weight(1.1f),
-    )
-    ActionPillButton(
-      label = stringResource(R.string.btn_share_result),
-      icon = Icons.Rounded.Share,
-      containerColor = MaterialTheme.colorScheme.surface,
-      contentColor = MaterialTheme.colorScheme.onSurface,
-      onClick = {
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        onShareResult()
-      },
-      testTag = "share_button",
-      modifier = Modifier.weight(1f),
-    )
-  }
-}
-
-@Composable
-private fun ActionPillButton(
-  label: String,
-  icon: androidx.compose.ui.graphics.vector.ImageVector,
-  containerColor: Color,
-  contentColor: Color,
-  onClick: () -> Unit,
-  testTag: String,
-  modifier: Modifier = Modifier,
-) {
-  val interactionSource = remember { MutableInteractionSource() }
-  val isPressed by interactionSource.collectIsPressedAsState()
-  val scale by
-    animateFloatAsState(
-      targetValue = if (isPressed) 0.94f else 1f,
-      animationSpec = spring(dampingRatio = 0.6f),
-      label = "action_btn_scale",
-    )
-
-  OutlinedButton(
-    onClick = onClick,
-    interactionSource = interactionSource,
-    shape = ActionPillShape,
-    colors =
-      ButtonDefaults.outlinedButtonColors(
-        containerColor = containerColor,
-        contentColor = contentColor,
-      ),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
-    modifier =
-      modifier
-        .graphicsLayer {
-          scaleX = scale
-          scaleY = scale
-        }
-        .minimumInteractiveComponentSize()
-        .testTag(testTag),
-  ) {
-    Icon(
-      imageVector = icon,
-      contentDescription = null,
-      modifier = Modifier.size(15.dp),
-    )
-    Spacer(modifier = Modifier.size(4.dp))
     Text(
-      text = label,
-      style = MaterialTheme.typography.labelSmall,
-      fontWeight = FontWeight.Bold,
+      text = stringResource(R.string.subjects_section_title),
+      style = MaterialTheme.typography.titleMedium,
+      fontWeight = FontWeight.ExtraBold,
+      color = colorScheme.onSurface,
+      modifier = Modifier.weight(1f),
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
+
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+      Surface(
+        onClick = {
+          haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+          onToggleAutoAdvance()
+        },
+        shape = CircleShape,
+        color =
+          if (autoAdvanceEnabled) colorScheme.primaryContainer else colorScheme.surfaceVariant,
+        border =
+          BorderStroke(
+            1.dp,
+            if (autoAdvanceEnabled) colorScheme.primary.copy(alpha = 0.45f) else colorScheme.outline,
+          ),
+        modifier = Modifier.minimumInteractiveComponentSize().testTag("auto_advance_toggle"),
+      ) {
+        Row(
+          modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          Icon(
+            imageVector = if (autoAdvanceEnabled) Icons.Rounded.Check else Icons.Rounded.Bolt,
+            contentDescription = stringResource(R.string.cd_auto_advance),
+            tint = if (autoAdvanceEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(14.dp),
+          )
+          Text(
+            text = stringResource(R.string.auto_advance_label),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = if (autoAdvanceEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+
+      Surface(
+        onClick = {
+          haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+          onOpenFocusMode()
+        },
+        shape = CircleShape,
+        color = colorScheme.secondaryContainer,
+        border = BorderStroke(1.dp, colorScheme.secondary.copy(alpha = 0.4f)),
+        modifier = Modifier.minimumInteractiveComponentSize().testTag("focus_mode_button"),
+      ) {
+        Row(
+          modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.CenterFocusStrong,
+            contentDescription = stringResource(R.string.cd_focus_mode),
+            tint = colorScheme.secondary,
+            modifier = Modifier.size(14.dp),
+          )
+          Text(
+            text = stringResource(R.string.focus_mode_label),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = colorScheme.secondary,
+          )
+        }
+      }
+
+      Box {
+        IconButton(
+          onClick = { showOverflowMenu = true },
+          modifier = Modifier.minimumInteractiveComponentSize().testTag("subjects_overflow_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.MoreVert,
+            contentDescription = stringResource(R.string.cd_more_actions),
+            tint = colorScheme.onSurfaceVariant,
+          )
+        }
+        DropdownMenu(
+          expanded = showOverflowMenu,
+          onDismissRequest = { showOverflowMenu = false },
+        ) {
+          DropdownMenuItem(
+            text = { Text(stringResource(R.string.btn_demo_grades)) },
+            leadingIcon = {
+              Icon(
+                imageVector = Icons.Rounded.Bolt,
+                contentDescription = null,
+                tint = colorScheme.primary,
+              )
+            },
+            onClick = {
+              showOverflowMenu = false
+              onFillDemo()
+            },
+            modifier = Modifier.testTag("demo_button"),
+          )
+          DropdownMenuItem(
+            text = {
+              Text(
+                text = stringResource(R.string.btn_reset_all),
+                color = colorScheme.error,
+              )
+            },
+            leadingIcon = {
+              Icon(
+                imageVector = Icons.Rounded.DeleteSweep,
+                contentDescription = null,
+                tint = colorScheme.error,
+              )
+            },
+            onClick = {
+              showOverflowMenu = false
+              onResetAll()
+            },
+            modifier = Modifier.testTag("reset_button"),
+          )
+        }
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ExemptRestoreStrip(
+  inactiveOptionals: List<OptionalToggleItem>,
+  onRestoreOptional: (String) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val colorScheme = MaterialTheme.colorScheme
+  val haptics = LocalHapticFeedback.current
+
+  Surface(
+    modifier = modifier.fillMaxWidth().testTag("exempt_restore_strip"),
+    shape = NoticeBannerShape,
+    color = colorScheme.surfaceVariant.copy(alpha = 0.55f),
+    border = BorderStroke(1.dp, colorScheme.outline),
+  ) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Text(
+        text = stringResource(R.string.exempt_restore_label),
+        style = MaterialTheme.typography.labelSmall,
+        color = colorScheme.onSurfaceVariant,
+      )
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        inactiveOptionals.forEach { item ->
+          Surface(
+            onClick = {
+              haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              onRestoreOptional(item.id)
+            },
+            shape = CircleShape,
+            color = colorScheme.surface,
+            border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.45f)),
+            modifier = Modifier.minimumInteractiveComponentSize().testTag("restore_exempt_${item.id}"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = null,
+                tint = colorScheme.primary,
+                modifier = Modifier.size(14.dp),
+              )
+              Text(
+                text = item.label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = colorScheme.primary,
+              )
+            }
+          }
+        }
+      }
+    }
   }
 }
