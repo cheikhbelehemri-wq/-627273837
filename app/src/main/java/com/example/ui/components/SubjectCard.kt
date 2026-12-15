@@ -28,14 +28,15 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Biotech
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Computer
-import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.Engineering
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Language
@@ -45,7 +46,6 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.TheaterComedy
 import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -114,11 +114,11 @@ fun subjectIconFor(subjectId: String): ImageVector =
     "civic" -> Icons.Rounded.AccountBalance
     "philosophy" -> Icons.Rounded.Psychology
     "accounting" -> Icons.Rounded.AccountBalance
-    "economy" -> Icons.Rounded.TrendingUp
+    "economy" -> Icons.AutoMirrored.Rounded.TrendingUp
     "law" -> Icons.Rounded.Gavel
     "arts_major" -> Icons.Rounded.TheaterComedy
     "art" -> Icons.Rounded.Brush
-    "sport" -> Icons.Rounded.DirectionsRun
+    "sport" -> Icons.AutoMirrored.Rounded.DirectionsRun
     else -> Icons.AutoMirrored.Rounded.MenuBook
   }
 
@@ -449,7 +449,7 @@ fun SubjectCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             GradeInputPill(
-              label = item.definition.extraEvalLabel ?: "TP",
+              label = item.definition.extraEvalLabel,
               value = item.input.tpOrOral,
               placeholder = stringResource(R.string.field_test2_optional),
               isHighlighted = false,

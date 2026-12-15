@@ -111,7 +111,7 @@ object GradeCalculatorLogic {
       val usesDivisor5 = tpVal != null
       val avg =
         if (usesDivisor5) {
-          (e + testsAvg + tpVal!! + (ex * 2.0)) / 5.0
+          (e + testsAvg + tpVal + (ex * 2.0)) / 5.0
         } else {
           (e + testsAvg + (ex * 2.0)) / 4.0
         }

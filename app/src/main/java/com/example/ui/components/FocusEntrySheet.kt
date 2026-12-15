@@ -279,7 +279,7 @@ fun FocusEntrySheet(
                 )
                 if (showTp) {
                   FocusGradeField(
-                    label = activeItem.definition.extraEvalLabel ?: "TP",
+                    label = activeItem.definition.extraEvalLabel,
                     value = activeItem.input.tpOrOral,
                     isHighlighted = false,
                     onValueChange = { onGradeChange(activeItem.definition.id, GradeField.TP_OR_ORAL, it) },
