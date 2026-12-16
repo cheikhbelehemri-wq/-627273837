@@ -1,22 +1,22 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -60,9 +60,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -71,9 +74,11 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -122,22 +127,20 @@ fun subjectIconFor(subjectId: String): ImageVector =
     else -> Icons.AutoMirrored.Rounded.MenuBook
   }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SubjectCard(
   item: SubjectCardUiState,
   cycle: EducationCycle,
   primaryMode: PrimaryCalculationMode,
   tpOralEnabled: Boolean,
+  activeField: GradeField?,
+  keepAliveField: GradeField?,
   shakeField: GradeField?,
   shakeSequence: Int,
   autoAdvanceEnabled: Boolean,
   isLastCard: Boolean,
-  evalFocusRequester: FocusRequester,
-  test1FocusRequester: FocusRequester,
-  test2FocusRequester: FocusRequester,
-  tpFocusRequester: FocusRequester,
-  examFocusRequester: FocusRequester,
+  onActivateField: (subjectId: String, field: GradeField) -> Unit,
+  onDeactivateField: (subjectId: String, field: GradeField) -> Unit,
   onNextField: (subjectId: String, field: GradeField) -> Unit,
   onGradeChange: (subjectId: String, field: GradeField, value: String) -> Unit,
   onExemptSubject: ((subjectId: String) -> Unit)? = null,
@@ -145,63 +148,82 @@ fun SubjectCard(
 ) {
   val colorScheme = MaterialTheme.colorScheme
   val haptics = LocalHapticFeedback.current
-  val statusColor =
+  val subjectId = item.definition.id
+  val isCardActive = activeField != null
+
+  val targetStatusColor =
     when {
       item.hasInput && item.isPassing -> colorScheme.secondary
       item.hasInput && !item.isPassing -> colorScheme.error
       else -> colorScheme.outlineVariant
     }
-  val iconTint =
-    when {
-      item.hasInput && item.isPassing -> colorScheme.secondary
-      item.hasInput && !item.isPassing -> colorScheme.error
-      else -> colorScheme.primary
-    }
-
-  val avgBadgeBg =
-    when {
-      item.hasInput && item.isPassing -> colorScheme.secondaryContainer
-      item.hasInput && !item.isPassing -> colorScheme.errorContainer
-      else -> colorScheme.surfaceVariant
-    }
-
-  val avgBadgeText =
-    when {
-      item.hasInput && item.isPassing -> colorScheme.secondary
-      item.hasInput && !item.isPassing -> colorScheme.error
-      else -> colorScheme.onSurfaceVariant
-    }
-
-  val cardBorder =
-    remember(item.hasInput, statusColor, colorScheme.outline) {
-      BorderStroke(
-        width = 1.dp,
-        color = if (item.hasInput) statusColor.copy(alpha = 0.35f) else colorScheme.outline,
-      )
-    }
-
-  val animatedProgress by
-    animateFloatAsState(
-      targetValue = item.progressFraction,
-      animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
-      label = "subject_progress",
+  val statusColor by
+    animateColorAsState(
+      targetValue = targetStatusColor,
+      animationSpec = tween(220),
+      label = "subject_status_color",
     )
 
-  val subjectId = item.definition.id
-  val onEvalChange = remember(subjectId, onGradeChange) { { v: String -> onGradeChange(subjectId, GradeField.EVAL, v) } }
-  val onTest1Change = remember(subjectId, onGradeChange) { { v: String -> onGradeChange(subjectId, GradeField.TEST1, v) } }
-  val onTest2Change = remember(subjectId, onGradeChange) { { v: String -> onGradeChange(subjectId, GradeField.TEST2, v) } }
-  val onTpChange = remember(subjectId, onGradeChange) { { v: String -> onGradeChange(subjectId, GradeField.TP_OR_ORAL, v) } }
-  val onExamChange = remember(subjectId, onGradeChange) { { v: String -> onGradeChange(subjectId, GradeField.EXAM, v) } }
+  val iconTint by
+    animateColorAsState(
+      targetValue =
+        when {
+          isCardActive -> colorScheme.primary
+          item.hasInput && item.isPassing -> colorScheme.secondary
+          item.hasInput && !item.isPassing -> colorScheme.error
+          else -> colorScheme.primary
+        },
+      animationSpec = tween(220),
+      label = "subject_icon_tint",
+    )
 
-  val onEvalNext = remember(subjectId, onNextField) { { onNextField(subjectId, GradeField.EVAL) } }
-  val onTest1Next = remember(subjectId, onNextField) { { onNextField(subjectId, GradeField.TEST1) } }
-  val onTest2Next = remember(subjectId, onNextField) { { onNextField(subjectId, GradeField.TEST2) } }
-  val onTpNext = remember(subjectId, onNextField) { { onNextField(subjectId, GradeField.TP_OR_ORAL) } }
-  val onExamNext = remember(subjectId, onNextField) { { onNextField(subjectId, GradeField.EXAM) } }
+  val avgBadgeBg by
+    animateColorAsState(
+      targetValue =
+        when {
+          item.hasInput && item.isPassing -> colorScheme.secondaryContainer
+          item.hasInput && !item.isPassing -> colorScheme.errorContainer
+          else -> colorScheme.surfaceVariant
+        },
+      animationSpec = tween(220),
+      label = "subject_avg_bg",
+    )
 
-  val isPrimaryExamsOnly = cycle == EducationCycle.PRIMARY && primaryMode == PrimaryCalculationMode.EXAMS_ONLY
-  val showTpField = cycle != EducationCycle.PRIMARY && item.definition.extraEvalLabel != null && tpOralEnabled
+  val avgBadgeText by
+    animateColorAsState(
+      targetValue =
+        when {
+          item.hasInput && item.isPassing -> colorScheme.secondary
+          item.hasInput && !item.isPassing -> colorScheme.error
+          else -> colorScheme.onSurfaceVariant
+        },
+      animationSpec = tween(220),
+      label = "subject_avg_text",
+    )
+
+  val borderColor by
+    animateColorAsState(
+      targetValue =
+        when {
+          isCardActive -> colorScheme.primary
+          item.hasInput -> targetStatusColor.copy(alpha = 0.4f)
+          else -> colorScheme.outline
+        },
+      animationSpec = tween(200),
+      label = "subject_card_border",
+    )
+
+  val borderWidth by
+    animateDpAsState(
+      targetValue = if (isCardActive) 1.7.dp else 1.dp,
+      animationSpec = tween(180),
+      label = "subject_border_width",
+    )
+
+  val isPrimaryExamsOnly =
+    cycle == EducationCycle.PRIMARY && primaryMode == PrimaryCalculationMode.EXAMS_ONLY
+  val showTpField =
+    cycle != EducationCycle.PRIMARY && item.definition.extraEvalLabel != null && tpOralEnabled
 
   Surface(
     modifier =
@@ -210,7 +232,8 @@ fun SubjectCard(
         .testTag("subject_card_$subjectId"),
     shape = SubjectCardShape,
     color = colorScheme.surface,
-    border = cardBorder,
+    shadowElevation = if (isCardActive) 4.dp else 0.dp,
+    border = BorderStroke(width = borderWidth, color = borderColor),
   ) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
       Row(
@@ -334,20 +357,13 @@ fun SubjectCard(
             }
           }
 
-          Box(
-            modifier =
-              Modifier
-                .clip(SubjectBadgeShape)
-                .background(avgBadgeBg)
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-          ) {
-            Text(
-              text = item.formattedAverage,
-              style = MaterialTheme.typography.labelLarge,
-              fontWeight = FontWeight.Black,
-              color = avgBadgeText,
-            )
-          }
+          AnimatedAverageBadge(
+            formattedAverage = item.formattedAverage,
+            hasInput = item.hasInput,
+            isCardActive = isCardActive,
+            badgeBg = avgBadgeBg,
+            badgeText = avgBadgeText,
+          )
         }
       }
 
@@ -360,86 +376,110 @@ fun SubjectCard(
         ) {
           if (primaryMode == PrimaryCalculationMode.CLASSIC_WITH_EVAL) {
             GradeInputPill(
+              subjectId = subjectId,
+              field = GradeField.EVAL,
               label = stringResource(R.string.field_eval_full),
               value = item.input.eval,
               placeholder = "0.00",
               isHighlighted = false,
               isOptional = false,
+              isActive = activeField == GradeField.EVAL,
+              isKeepAlive = keepAliveField == GradeField.EVAL,
               shouldShake = shakeField == GradeField.EVAL,
               shakeSequence = shakeSequence,
               useNextAction = autoAdvanceEnabled,
-              focusRequester = evalFocusRequester,
-              onNext = onEvalNext,
-              onValueChange = onEvalChange,
+              onActivate = onActivateField,
+              onDeactivate = onDeactivateField,
+              onNext = onNextField,
+              onValueChange = onGradeChange,
               testTag = "input_${subjectId}_eval",
               modifier = Modifier.weight(1f),
             )
           }
           GradeInputPill(
+            subjectId = subjectId,
+            field = GradeField.EXAM,
             label = stringResource(R.string.field_exam_primary),
             value = item.input.exam,
             placeholder = "0.00",
             isHighlighted = true,
             isOptional = false,
+            isActive = activeField == GradeField.EXAM,
+            isKeepAlive = keepAliveField == GradeField.EXAM,
             shouldShake = shakeField == GradeField.EXAM,
             shakeSequence = shakeSequence,
             useNextAction = autoAdvanceEnabled && !isLastCard,
-            focusRequester = examFocusRequester,
-            onNext = onExamNext,
-            onValueChange = onExamChange,
+            onActivate = onActivateField,
+            onDeactivate = onDeactivateField,
+            onNext = onNextField,
+            onValueChange = onGradeChange,
             testTag = "input_${subjectId}_exam",
             modifier = Modifier.weight(1f),
           )
         }
       } else if (showTpField) {
-        // 5 inputs arranged cleanly in 2 rows (3 + 2) so labels & digits remain large and readable
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             GradeInputPill(
+              subjectId = subjectId,
+              field = GradeField.EVAL,
               label = stringResource(R.string.field_eval_short),
               value = item.input.eval,
               placeholder = "-",
               isHighlighted = false,
               isOptional = false,
+              isActive = activeField == GradeField.EVAL,
+              isKeepAlive = keepAliveField == GradeField.EVAL,
               shouldShake = shakeField == GradeField.EVAL,
               shakeSequence = shakeSequence,
               useNextAction = autoAdvanceEnabled,
-              focusRequester = evalFocusRequester,
-              onNext = onEvalNext,
-              onValueChange = onEvalChange,
+              onActivate = onActivateField,
+              onDeactivate = onDeactivateField,
+              onNext = onNextField,
+              onValueChange = onGradeChange,
               testTag = "input_${subjectId}_eval",
               modifier = Modifier.weight(1f),
             )
             GradeInputPill(
+              subjectId = subjectId,
+              field = GradeField.TEST1,
               label = stringResource(R.string.field_test1),
               value = item.input.test1,
               placeholder = "-",
               isHighlighted = false,
               isOptional = false,
+              isActive = activeField == GradeField.TEST1,
+              isKeepAlive = keepAliveField == GradeField.TEST1,
               shouldShake = shakeField == GradeField.TEST1,
               shakeSequence = shakeSequence,
               useNextAction = autoAdvanceEnabled,
-              focusRequester = test1FocusRequester,
-              onNext = onTest1Next,
-              onValueChange = onTest1Change,
+              onActivate = onActivateField,
+              onDeactivate = onDeactivateField,
+              onNext = onNextField,
+              onValueChange = onGradeChange,
               testTag = "input_${subjectId}_test1",
               modifier = Modifier.weight(1f),
             )
             GradeInputPill(
+              subjectId = subjectId,
+              field = GradeField.TEST2,
               label = stringResource(R.string.field_test2),
               value = item.input.test2,
               placeholder = stringResource(R.string.field_test2_optional),
               isHighlighted = false,
               isOptional = true,
+              isActive = activeField == GradeField.TEST2,
+              isKeepAlive = keepAliveField == GradeField.TEST2,
               shouldShake = shakeField == GradeField.TEST2,
               shakeSequence = shakeSequence,
               useNextAction = autoAdvanceEnabled,
-              focusRequester = test2FocusRequester,
-              onNext = onTest2Next,
-              onValueChange = onTest2Change,
+              onActivate = onActivateField,
+              onDeactivate = onDeactivateField,
+              onNext = onNextField,
+              onValueChange = onGradeChange,
               testTag = "input_${subjectId}_test2",
               modifier = Modifier.weight(1f),
             )
@@ -449,32 +489,42 @@ fun SubjectCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             GradeInputPill(
+              subjectId = subjectId,
+              field = GradeField.TP_OR_ORAL,
               label = item.definition.extraEvalLabel,
               value = item.input.tpOrOral,
               placeholder = stringResource(R.string.field_test2_optional),
               isHighlighted = false,
               isOptional = true,
+              isActive = activeField == GradeField.TP_OR_ORAL,
+              isKeepAlive = keepAliveField == GradeField.TP_OR_ORAL,
               shouldShake = shakeField == GradeField.TP_OR_ORAL,
               shakeSequence = shakeSequence,
               useNextAction = autoAdvanceEnabled,
-              focusRequester = tpFocusRequester,
-              onNext = onTpNext,
-              onValueChange = onTpChange,
+              onActivate = onActivateField,
+              onDeactivate = onDeactivateField,
+              onNext = onNextField,
+              onValueChange = onGradeChange,
               testTag = "input_${subjectId}_tp",
               modifier = Modifier.weight(1f),
             )
             GradeInputPill(
+              subjectId = subjectId,
+              field = GradeField.EXAM,
               label = stringResource(R.string.field_exam_weighted),
               value = item.input.exam,
               placeholder = "-",
               isHighlighted = true,
               isOptional = false,
+              isActive = activeField == GradeField.EXAM,
+              isKeepAlive = keepAliveField == GradeField.EXAM,
               shouldShake = shakeField == GradeField.EXAM,
               shakeSequence = shakeSequence,
               useNextAction = autoAdvanceEnabled && !isLastCard,
-              focusRequester = examFocusRequester,
-              onNext = onExamNext,
-              onValueChange = onExamChange,
+              onActivate = onActivateField,
+              onDeactivate = onDeactivateField,
+              onNext = onNextField,
+              onValueChange = onGradeChange,
               testTag = "input_${subjectId}_exam",
               modifier = Modifier.weight(1f),
             )
@@ -486,62 +536,82 @@ fun SubjectCard(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           GradeInputPill(
+            subjectId = subjectId,
+            field = GradeField.EVAL,
             label = stringResource(R.string.field_eval_short),
             value = item.input.eval,
             placeholder = "-",
             isHighlighted = false,
             isOptional = false,
+            isActive = activeField == GradeField.EVAL,
+            isKeepAlive = keepAliveField == GradeField.EVAL,
             shouldShake = shakeField == GradeField.EVAL,
             shakeSequence = shakeSequence,
             useNextAction = autoAdvanceEnabled,
-            focusRequester = evalFocusRequester,
-            onNext = onEvalNext,
-            onValueChange = onEvalChange,
+            onActivate = onActivateField,
+            onDeactivate = onDeactivateField,
+            onNext = onNextField,
+            onValueChange = onGradeChange,
             testTag = "input_${subjectId}_eval",
             modifier = Modifier.weight(1f),
           )
           GradeInputPill(
+            subjectId = subjectId,
+            field = GradeField.TEST1,
             label = stringResource(R.string.field_test1),
             value = item.input.test1,
             placeholder = "-",
             isHighlighted = false,
             isOptional = false,
+            isActive = activeField == GradeField.TEST1,
+            isKeepAlive = keepAliveField == GradeField.TEST1,
             shouldShake = shakeField == GradeField.TEST1,
             shakeSequence = shakeSequence,
             useNextAction = autoAdvanceEnabled,
-            focusRequester = test1FocusRequester,
-            onNext = onTest1Next,
-            onValueChange = onTest1Change,
+            onActivate = onActivateField,
+            onDeactivate = onDeactivateField,
+            onNext = onNextField,
+            onValueChange = onGradeChange,
             testTag = "input_${subjectId}_test1",
             modifier = Modifier.weight(1f),
           )
           GradeInputPill(
+            subjectId = subjectId,
+            field = GradeField.TEST2,
             label = stringResource(R.string.field_test2),
             value = item.input.test2,
             placeholder = stringResource(R.string.field_test2_optional),
             isHighlighted = false,
             isOptional = true,
+            isActive = activeField == GradeField.TEST2,
+            isKeepAlive = keepAliveField == GradeField.TEST2,
             shouldShake = shakeField == GradeField.TEST2,
             shakeSequence = shakeSequence,
             useNextAction = autoAdvanceEnabled,
-            focusRequester = test2FocusRequester,
-            onNext = onTest2Next,
-            onValueChange = onTest2Change,
+            onActivate = onActivateField,
+            onDeactivate = onDeactivateField,
+            onNext = onNextField,
+            onValueChange = onGradeChange,
             testTag = "input_${subjectId}_test2",
             modifier = Modifier.weight(1f),
           )
           GradeInputPill(
+            subjectId = subjectId,
+            field = GradeField.EXAM,
             label = stringResource(R.string.field_exam_weighted),
             value = item.input.exam,
             placeholder = "-",
             isHighlighted = true,
             isOptional = false,
+            isActive = activeField == GradeField.EXAM,
+            isKeepAlive = keepAliveField == GradeField.EXAM,
             shouldShake = shakeField == GradeField.EXAM,
             shakeSequence = shakeSequence,
             useNextAction = autoAdvanceEnabled && !isLastCard,
-            focusRequester = examFocusRequester,
-            onNext = onExamNext,
-            onValueChange = onExamChange,
+            onActivate = onActivateField,
+            onDeactivate = onDeactivateField,
+            onNext = onNextField,
+            onValueChange = onGradeChange,
             testTag = "input_${subjectId}_exam",
             modifier = Modifier.weight(1f),
           )
@@ -550,107 +620,184 @@ fun SubjectCard(
 
       Spacer(modifier = Modifier.height(10.dp))
 
-      Box(
+      val trackColor = colorScheme.surfaceVariant
+      val progressTarget = item.progressFraction
+      val animatedProgress by
+        animateFloatAsState(
+          targetValue = progressTarget,
+          animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+          label = "subject_progress",
+        )
+
+      Spacer(
         modifier =
           Modifier
             .fillMaxWidth()
             .height(3.dp)
-            .clip(CircleShape)
-            .background(colorScheme.surfaceVariant),
-      ) {
-        if (animatedProgress > 0f) {
-          Box(
-            modifier =
-              Modifier
-                .fillMaxWidth(animatedProgress)
-                .fillMaxHeight()
-                .clip(CircleShape)
-                .background(statusColor),
-          )
-        }
-      }
+            .drawBehind {
+              val radius = CornerRadius(size.height / 2f, size.height / 2f)
+              drawRoundRect(
+                color = trackColor,
+                size = size,
+                cornerRadius = radius,
+              )
+              if (animatedProgress > 0f) {
+                drawRoundRect(
+                  color = statusColor,
+                  size = Size(width = size.width * animatedProgress, height = size.height),
+                  cornerRadius = radius,
+                )
+              }
+            },
+      )
+    }
+  }
+}
+
+@Composable
+private fun AnimatedAverageBadge(
+  formattedAverage: String,
+  hasInput: Boolean,
+  isCardActive: Boolean,
+  badgeBg: androidx.compose.ui.graphics.Color,
+  badgeText: androidx.compose.ui.graphics.Color,
+) {
+  if (isCardActive && hasInput) {
+    val popScale = remember { Animatable(1f) }
+    LaunchedEffect(formattedAverage) {
+      popScale.animateTo(1.12f, animationSpec = tween(90))
+      popScale.animateTo(1f, animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium))
+    }
+    Box(
+      modifier =
+        Modifier
+          .graphicsLayer {
+            scaleX = popScale.value
+            scaleY = popScale.value
+          }
+          .clip(SubjectBadgeShape)
+          .background(badgeBg)
+          .padding(horizontal = 10.dp, vertical = 4.dp),
+    ) {
+      Text(
+        text = formattedAverage,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Black,
+        color = badgeText,
+      )
+    }
+  } else {
+    Box(
+      modifier =
+        Modifier
+          .clip(SubjectBadgeShape)
+          .background(badgeBg)
+          .padding(horizontal = 10.dp, vertical = 4.dp),
+    ) {
+      Text(
+        text = formattedAverage,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Black,
+        color = badgeText,
+      )
     }
   }
 }
 
 @Composable
 private fun GradeInputPill(
+  subjectId: String,
+  field: GradeField,
   label: String,
   value: String,
   placeholder: String,
   isHighlighted: Boolean,
   isOptional: Boolean,
+  isActive: Boolean,
+  isKeepAlive: Boolean,
   shouldShake: Boolean,
   shakeSequence: Int,
   useNextAction: Boolean,
-  focusRequester: FocusRequester,
-  onNext: () -> Unit,
-  onValueChange: (String) -> Unit,
+  onActivate: (String, GradeField) -> Unit,
+  onDeactivate: (String, GradeField) -> Unit,
+  onNext: (String, GradeField) -> Unit,
+  onValueChange: (String, GradeField, String) -> Unit,
   testTag: String,
   modifier: Modifier = Modifier,
 ) {
-  var isFocused by remember { mutableStateOf(false) }
-  val shakeOffset = remember { Animatable(0f) }
-  val focusManager = LocalFocusManager.current
-  val pillScale by
-    animateFloatAsState(
-      targetValue = if (isFocused) 1.025f else 1f,
-      animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-      label = "pill_focus_scale",
+  val mountEditor = isActive || isKeepAlive || (shouldShake && shakeSequence > 0)
+  if (mountEditor) {
+    ActiveGradeInputPill(
+      subjectId = subjectId,
+      field = field,
+      label = label,
+      value = value,
+      placeholder = placeholder,
+      isHighlighted = isHighlighted,
+      isOptional = isOptional,
+      isActive = isActive,
+      shouldShake = shouldShake,
+      shakeSequence = shakeSequence,
+      useNextAction = useNextAction,
+      onDeactivate = onDeactivate,
+      onNext = onNext,
+      onValueChange = onValueChange,
+      testTag = testTag,
+      modifier = modifier,
     )
-
-  LaunchedEffect(shouldShake, shakeSequence) {
-    if (shouldShake && shakeSequence > 0) {
-      val amplitudes = listOf(-10f, 10f, -7f, 7f, -3f, 0f)
-      for (dx in amplitudes) {
-        shakeOffset.animateTo(dx, animationSpec = tween(38))
-      }
-    }
+  } else {
+    PassiveGradeInputPill(
+      subjectId = subjectId,
+      field = field,
+      label = label,
+      value = value,
+      placeholder = placeholder,
+      isHighlighted = isHighlighted,
+      isOptional = isOptional,
+      onActivate = onActivate,
+      testTag = testTag,
+      modifier = modifier,
+    )
   }
+}
 
+@Composable
+private fun PassiveGradeInputPill(
+  subjectId: String,
+  field: GradeField,
+  label: String,
+  value: String,
+  placeholder: String,
+  isHighlighted: Boolean,
+  isOptional: Boolean,
+  onActivate: (String, GradeField) -> Unit,
+  testTag: String,
+  modifier: Modifier = Modifier,
+) {
   val colorScheme = MaterialTheme.colorScheme
   val containerColor =
     when {
-      isFocused -> colorScheme.surface
       isHighlighted -> colorScheme.primaryContainer.copy(alpha = 0.72f)
       isOptional -> colorScheme.surfaceVariant.copy(alpha = 0.55f)
       else -> colorScheme.surfaceVariant
     }
-
-  val focusRingColor =
+  val textColor =
     when {
-      isFocused -> colorScheme.primary
-      isHighlighted -> colorScheme.primary.copy(alpha = 0.42f)
-      else -> colorScheme.outline.copy(alpha = 0f)
+      value.isEmpty() -> colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+      isHighlighted -> colorScheme.primary
+      else -> colorScheme.onSurface
     }
-
-  val baseStyle = MaterialTheme.typography.titleMedium
-  val textColor = if (isHighlighted) colorScheme.primary else colorScheme.onSurface
-  val fieldTextStyle =
-    remember(baseStyle, isHighlighted, textColor) {
-      baseStyle.copy(
-        fontWeight = if (isHighlighted) FontWeight.Black else FontWeight.ExtraBold,
-        color = textColor,
-        textAlign = TextAlign.Center,
-      )
-    }
-  val cursorBrush = remember(colorScheme.primary) { SolidColor(colorScheme.primary) }
-  val keyboardActions =
-    remember(useNextAction, onNext, focusManager) {
-      KeyboardActions(
-        onNext = { onNext() },
-        onDone = { focusManager.clearFocus() },
-      )
+  val pillTextStyle =
+    when {
+      value.isEmpty() -> MaterialTheme.typography.bodyMedium
+      isHighlighted ->
+        MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
+      else ->
+        MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold)
     }
 
   Column(
-    modifier =
-      modifier
-        .offset { IntOffset(shakeOffset.value.roundToInt(), 0) }
-        .graphicsLayer {
-          scaleX = pillScale
-          scaleY = pillScale
-        },
+    modifier = modifier,
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     Text(
@@ -671,8 +818,161 @@ private fun GradeInputPill(
           .height(46.dp)
           .clip(InputPillShape)
           .background(containerColor)
+          .then(
+            if (isHighlighted) {
+              Modifier.border(
+                width = 1.dp,
+                color = colorScheme.primary.copy(alpha = 0.42f),
+                shape = InputPillShape,
+              )
+            } else {
+              Modifier
+            },
+          )
+          .clickable { onActivate(subjectId, field) }
+          .testTag(testTag),
+      contentAlignment = Alignment.Center,
+    ) {
+      Text(
+        text = if (value.isEmpty()) placeholder else value,
+        style = pillTextStyle,
+        color = textColor,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        modifier = Modifier.padding(horizontal = 4.dp),
+      )
+    }
+  }
+}
+
+@Composable
+private fun ActiveGradeInputPill(
+  subjectId: String,
+  field: GradeField,
+  label: String,
+  value: String,
+  placeholder: String,
+  isHighlighted: Boolean,
+  isOptional: Boolean,
+  isActive: Boolean,
+  shouldShake: Boolean,
+  shakeSequence: Int,
+  useNextAction: Boolean,
+  onDeactivate: (String, GradeField) -> Unit,
+  onNext: (String, GradeField) -> Unit,
+  onValueChange: (String, GradeField, String) -> Unit,
+  testTag: String,
+  modifier: Modifier = Modifier,
+) {
+  val focusRequester = remember { FocusRequester() }
+  var isFocused by remember { mutableStateOf(false) }
+  var wasFocused by remember { mutableStateOf(false) }
+  val shakeOffset = remember { Animatable(0f) }
+  val focusManager = LocalFocusManager.current
+
+  val pillScale by
+    animateFloatAsState(
+      targetValue = if (isFocused || isActive) 1.03f else 1f,
+      animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
+      label = "pill_focus_scale",
+    )
+
+  LaunchedEffect(isActive) {
+    if (isActive) {
+      runCatching { focusRequester.requestFocus() }
+    }
+  }
+
+  LaunchedEffect(shouldShake, shakeSequence) {
+    if (shouldShake && shakeSequence > 0) {
+      val amplitudes = listOf(-10f, 10f, -7f, 7f, -3f, 0f)
+      for (dx in amplitudes) {
+        shakeOffset.animateTo(dx, animationSpec = tween(38))
+      }
+    }
+  }
+
+  val colorScheme = MaterialTheme.colorScheme
+  val containerColor =
+    when {
+      isFocused || isActive -> colorScheme.surface
+      isHighlighted -> colorScheme.primaryContainer.copy(alpha = 0.72f)
+      isOptional -> colorScheme.surfaceVariant.copy(alpha = 0.55f)
+      else -> colorScheme.surfaceVariant
+    }
+
+  val focusRingColor =
+    when {
+      isFocused || isActive -> colorScheme.primary
+      isHighlighted -> colorScheme.primary.copy(alpha = 0.42f)
+      else -> colorScheme.outline.copy(alpha = 0f)
+    }
+
+  val baseStyle = MaterialTheme.typography.titleMedium
+  val textColor = if (isHighlighted) colorScheme.primary else colorScheme.onSurface
+  val fieldTextStyle =
+    remember(baseStyle, isHighlighted, textColor) {
+      baseStyle.copy(
+        fontWeight = if (isHighlighted) FontWeight.Black else FontWeight.ExtraBold,
+        color = textColor,
+        textAlign = TextAlign.Center,
+      )
+    }
+  val cursorBrush = remember(colorScheme.primary) { SolidColor(colorScheme.primary) }
+  val keyboardActions =
+    remember(subjectId, field, onNext, onDeactivate, focusManager) {
+      KeyboardActions(
+        onNext = { onNext(subjectId, field) },
+        onDone = {
+          focusManager.clearFocus()
+          onDeactivate(subjectId, field)
+        },
+      )
+    }
+
+  var selection by remember { mutableStateOf(TextRange(value.length)) }
+  var composition by remember { mutableStateOf<TextRange?>(null) }
+  val textFieldValue =
+    TextFieldValue(
+      text = value,
+      selection =
+        TextRange(
+          selection.start.coerceIn(0, value.length),
+          selection.end.coerceIn(0, value.length),
+        ),
+      composition = composition,
+    )
+
+  Column(
+    modifier =
+      modifier
+        .offset { IntOffset(shakeOffset.value.roundToInt(), 0) }
+        .graphicsLayer {
+          scaleX = pillScale
+          scaleY = pillScale
+        },
+    horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelSmall,
+      fontWeight = if (isHighlighted || isActive) FontWeight.ExtraBold else FontWeight.Medium,
+      color = if (isHighlighted || isActive) colorScheme.primary else colorScheme.onSurfaceVariant,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      textAlign = TextAlign.Center,
+    )
+    Spacer(modifier = Modifier.height(4.dp))
+
+    Box(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .height(46.dp)
+          .clip(InputPillShape)
+          .background(containerColor)
           .border(
-            width = if (isFocused) 1.8.dp else 1.dp,
+            width = if (isFocused || isActive) 1.9.dp else 1.dp,
             color = focusRingColor,
             shape = InputPillShape,
           ),
@@ -688,8 +988,14 @@ private fun GradeInputPill(
         )
       }
       BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
+        value = textFieldValue,
+        onValueChange = { updated ->
+          selection = updated.selection
+          composition = updated.composition
+          if (updated.text != value) {
+            onValueChange(subjectId, field, updated.text)
+          }
+        },
         singleLine = true,
         textStyle = fieldTextStyle,
         keyboardOptions = if (useNextAction) NextKeyboardOptions else DoneKeyboardOptions,
@@ -700,7 +1006,15 @@ private fun GradeInputPill(
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
             .focusRequester(focusRequester)
-            .onFocusChanged { isFocused = it.isFocused }
+            .onFocusChanged { focusState ->
+              isFocused = focusState.isFocused
+              if (focusState.isFocused) {
+                wasFocused = true
+              } else if (wasFocused && isActive) {
+                wasFocused = false
+                onDeactivate(subjectId, field)
+              }
+            }
             .testTag(testTag),
       )
     }

@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CenterFocusStrong
@@ -455,6 +457,7 @@ fun SubjectsSectionHeader(
   onOpenFocusMode: () -> Unit,
   onFillDemo: () -> Unit,
   onResetAll: () -> Unit,
+  onOpenInstagram: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val haptics = LocalHapticFeedback.current
@@ -480,50 +483,105 @@ fun SubjectsSectionHeader(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+      val autoInteraction = remember { MutableInteractionSource() }
+      val autoPressed by autoInteraction.collectIsPressedAsState()
+      val autoScale by
+        animateFloatAsState(
+          targetValue = if (autoPressed) 0.93f else 1f,
+          animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+          label = "auto_advance_scale",
+        )
+      val autoBg by
+        animateColorAsState(
+          targetValue =
+            if (autoAdvanceEnabled) colorScheme.primaryContainer else colorScheme.surfaceVariant,
+          animationSpec = tween(200),
+          label = "auto_advance_bg",
+        )
+      val autoBorder by
+        animateColorAsState(
+          targetValue =
+            if (autoAdvanceEnabled) colorScheme.primary.copy(alpha = 0.45f) else colorScheme.outline,
+          animationSpec = tween(200),
+          label = "auto_advance_border",
+        )
+      val autoContentColor by
+        animateColorAsState(
+          targetValue =
+            if (autoAdvanceEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
+          animationSpec = tween(200),
+          label = "auto_advance_fg",
+        )
+
       Surface(
         onClick = {
           haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
           onToggleAutoAdvance()
         },
+        interactionSource = autoInteraction,
         shape = CircleShape,
-        color =
-          if (autoAdvanceEnabled) colorScheme.primaryContainer else colorScheme.surfaceVariant,
-        border =
-          BorderStroke(
-            1.dp,
-            if (autoAdvanceEnabled) colorScheme.primary.copy(alpha = 0.45f) else colorScheme.outline,
-          ),
-        modifier = Modifier.minimumInteractiveComponentSize().testTag("auto_advance_toggle"),
+        color = autoBg,
+        border = BorderStroke(1.dp, autoBorder),
+        modifier =
+          Modifier
+            .graphicsLayer {
+              scaleX = autoScale
+              scaleY = autoScale
+            }
+            .minimumInteractiveComponentSize()
+            .testTag("auto_advance_toggle"),
       ) {
         Row(
           modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-          Icon(
-            imageVector = if (autoAdvanceEnabled) Icons.Rounded.Check else Icons.Rounded.Bolt,
-            contentDescription = stringResource(R.string.cd_auto_advance),
-            tint = if (autoAdvanceEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(14.dp),
-          )
+          AnimatedContent(
+            targetState = autoAdvanceEnabled,
+            transitionSpec = { fadeIn(tween(160)).togetherWith(fadeOut(tween(120))) },
+            label = "auto_advance_icon",
+          ) { enabled ->
+            Icon(
+              imageVector = if (enabled) Icons.Rounded.Check else Icons.Rounded.Bolt,
+              contentDescription = stringResource(R.string.cd_auto_advance),
+              tint = autoContentColor,
+              modifier = Modifier.size(14.dp),
+            )
+          }
           Text(
             text = stringResource(R.string.auto_advance_label),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.ExtraBold,
-            color = if (autoAdvanceEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
+            color = autoContentColor,
           )
         }
       }
 
+      val focusInteraction = remember { MutableInteractionSource() }
+      val focusPressed by focusInteraction.collectIsPressedAsState()
+      val focusScale by
+        animateFloatAsState(
+          targetValue = if (focusPressed) 0.93f else 1f,
+          animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+          label = "focus_btn_scale",
+        )
       Surface(
         onClick = {
           haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
           onOpenFocusMode()
         },
+        interactionSource = focusInteraction,
         shape = CircleShape,
         color = colorScheme.secondaryContainer,
         border = BorderStroke(1.dp, colorScheme.secondary.copy(alpha = 0.4f)),
-        modifier = Modifier.minimumInteractiveComponentSize().testTag("focus_mode_button"),
+        modifier =
+          Modifier
+            .graphicsLayer {
+              scaleX = focusScale
+              scaleY = focusScale
+            }
+            .minimumInteractiveComponentSize()
+            .testTag("focus_mode_button"),
       ) {
         Row(
           modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
@@ -595,6 +653,30 @@ fun SubjectsSectionHeader(
             },
             modifier = Modifier.testTag("reset_button"),
           )
+          HorizontalDivider(
+            color = colorScheme.outline.copy(alpha = 0.6f),
+            modifier = Modifier.padding(vertical = 4.dp),
+          )
+          DropdownMenuItem(
+            text = {
+              Text(
+                text =
+                  "${stringResource(R.string.developer_contact_title)} (${stringResource(R.string.developer_instagram_handle)})",
+              )
+            },
+            leadingIcon = {
+              Icon(
+                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                contentDescription = null,
+                tint = colorScheme.primary,
+              )
+            },
+            onClick = {
+              showOverflowMenu = false
+              onOpenInstagram()
+            },
+            modifier = Modifier.testTag("menu_contact_developer"),
+          )
         }
       }
     }
@@ -631,15 +713,31 @@ fun ExemptRestoreStrip(
         verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         inactiveOptionals.forEach { item ->
+          val chipInteraction = remember(item.id) { MutableInteractionSource() }
+          val chipPressed by chipInteraction.collectIsPressedAsState()
+          val chipScale by
+            animateFloatAsState(
+              targetValue = if (chipPressed) 0.92f else 1f,
+              animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
+              label = "restore_chip_scale_${item.id}",
+            )
           Surface(
             onClick = {
               haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
               onRestoreOptional(item.id)
             },
+            interactionSource = chipInteraction,
             shape = CircleShape,
             color = colorScheme.surface,
             border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.45f)),
-            modifier = Modifier.minimumInteractiveComponentSize().testTag("restore_exempt_${item.id}"),
+            modifier =
+              Modifier
+                .graphicsLayer {
+                  scaleX = chipScale
+                  scaleY = chipScale
+                }
+                .minimumInteractiveComponentSize()
+                .testTag("restore_exempt_${item.id}"),
           ) {
             Row(
               modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),

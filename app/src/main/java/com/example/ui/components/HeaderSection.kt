@@ -1,8 +1,15 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -13,11 +20,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,19 +70,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -119,44 +126,62 @@ fun HeaderSection(
   val midColor = if (isDark) HeaderMidDark else HeaderMidLight
   val endColor = if (isDark) HeaderEndDark else HeaderEndLight
 
+  val infiniteTransition = rememberInfiniteTransition(label = "hero_ambient_transition")
+  val ambientPulse =
+    infiniteTransition.animateFloat(
+      initialValue = 0f,
+      targetValue = 1f,
+      animationSpec =
+        infiniteRepeatable(
+          animation = tween(durationMillis = 6500, easing = FastOutSlowInEasing),
+          repeatMode = RepeatMode.Reverse,
+        ),
+      label = "hero_ambient_pulse",
+    )
+
   Box(
     modifier =
       modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
         .background(brush = Brush.linearGradient(colors = listOf(startColor, midColor, endColor)))
-        .drawWithCache {
+        .drawBehind {
+          val p = ambientPulse.value
           val w = size.width
           val h = size.height
-          val orb1Center = Offset(x = w * 0.18f, y = h * 0.25f)
-          val orb2Center = Offset(x = w * 0.85f, y = h * 0.72f)
-          val orb1Radius = (w * 0.45f).coerceAtLeast(1f)
-          val orb2Radius = (w * 0.50f).coerceAtLeast(1f)
-          val orb1Brush =
-            Brush.radialGradient(
-              colors = listOf(HeroTealOrb.copy(alpha = 0.24f), Color.Transparent),
-              center = orb1Center,
-              radius = orb1Radius,
-            )
-          val orb2Brush =
-            Brush.radialGradient(
-              colors = listOf(HeroIndigoOrb.copy(alpha = 0.28f), Color.Transparent),
-              center = orb2Center,
-              radius = orb2Radius,
-            )
+          val orb1Center = Offset(x = w * (0.16f + p * 0.06f), y = h * (0.22f + p * 0.06f))
+          val orb2Center = Offset(x = w * (0.86f - p * 0.05f), y = h * (0.74f - p * 0.06f))
+          val orb1Radius = (w * (0.42f + p * 0.08f)).coerceAtLeast(1f)
+          val orb2Radius = (w * (0.52f - p * 0.06f)).coerceAtLeast(1f)
+          drawCircle(
+            brush =
+              Brush.radialGradient(
+                colors = listOf(HeroTealOrb.copy(alpha = 0.18f + p * 0.12f), Color.Transparent),
+                center = orb1Center,
+                radius = orb1Radius,
+              ),
+            radius = orb1Radius,
+            center = orb1Center,
+          )
+          drawCircle(
+            brush =
+              Brush.radialGradient(
+                colors = listOf(HeroIndigoOrb.copy(alpha = 0.30f - p * 0.10f), Color.Transparent),
+                center = orb2Center,
+                radius = orb2Radius,
+              ),
+            radius = orb2Radius,
+            center = orb2Center,
+          )
           val wavePath =
             Path().apply {
               moveTo(0f, h * 0.86f)
-              cubicTo(w * 0.35f, h * 0.72f, w * 0.68f, h * 0.98f, w, h * 0.80f)
+              cubicTo(w * 0.35f, h * (0.72f + p * 0.04f), w * 0.68f, h * (0.98f - p * 0.04f), w, h * 0.80f)
               lineTo(w, h)
               lineTo(0f, h)
               close()
             }
-          onDrawBehind {
-            drawCircle(brush = orb1Brush, radius = orb1Radius, center = orb1Center)
-            drawCircle(brush = orb2Brush, radius = orb2Radius, center = orb2Center)
-            drawPath(wavePath, color = Color.White.copy(alpha = 0.04f))
-          }
+          drawPath(wavePath, color = Color.White.copy(alpha = 0.045f))
         },
   ) {
 
@@ -167,70 +192,67 @@ fun HeaderSection(
           .statusBarsPadding()
           .widthIn(max = 960.dp)
           .align(Alignment.Center)
-          .padding(horizontal = 18.dp)
+          .padding(horizontal = 16.dp)
           .padding(top = 14.dp, bottom = 18.dp),
     ) {
-      // Top Bar: Crest + Clean Title + Theme Toggle
+      // Top Bar: Clean Leading Title + Theme Toggle
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Row(
+        Column(
           modifier = Modifier.weight(1f),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          Surface(
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
-            shadowElevation = 6.dp,
-            modifier = Modifier.size(50.dp),
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
           ) {
-            Image(
-              painter = painterResource(id = R.drawable.img_academic_crest_1797010499051),
-              contentDescription = stringResource(R.string.cd_app_logo),
-              contentScale = ContentScale.Crop,
-              modifier = Modifier.fillMaxSize(),
-            )
-          }
-
-          Column {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-              Text(text = "🇩🇿", style = MaterialTheme.typography.labelSmall)
-              Text(
-                text = stringResource(R.string.header_badge),
-                style = MaterialTheme.typography.labelSmall,
-                color = HeaderBadgeAmber.copy(alpha = 0.95f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
-            Spacer(modifier = Modifier.height(2.dp))
+            Text(text = "🇩🇿", style = MaterialTheme.typography.labelSmall)
             Text(
-              text = stringResource(R.string.header_title),
-              style = MaterialTheme.typography.headlineMedium,
-              color = Color.White,
+              text = stringResource(R.string.header_badge),
+              style = MaterialTheme.typography.labelSmall,
+              color = HeaderBadgeAmber.copy(alpha = 0.95f),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
             )
           }
+          Spacer(modifier = Modifier.height(2.dp))
+          Text(
+            text = stringResource(R.string.header_title),
+            style = MaterialTheme.typography.headlineMedium,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
         }
 
         Spacer(modifier = Modifier.width(10.dp))
 
         // Theme Toggle Button
+        val themeInteraction = remember { MutableInteractionSource() }
+        val themePressed by themeInteraction.collectIsPressedAsState()
+        val themeScale by
+          animateFloatAsState(
+            targetValue = if (themePressed) 0.90f else 1f,
+            animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
+            label = "theme_btn_scale",
+          )
         Surface(
           onClick = {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onToggleTheme()
           },
+          interactionSource = themeInteraction,
           shape = CircleShape,
           color = Color.White.copy(alpha = 0.13f),
           border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
           modifier =
             Modifier
+              .graphicsLayer {
+                scaleX = themeScale
+                scaleY = themeScale
+              }
               .minimumInteractiveComponentSize()
               .size(46.dp)
               .testTag("theme_toggle_button"),
@@ -270,14 +292,33 @@ fun HeaderSection(
       Spacer(modifier = Modifier.height(10.dp))
 
       // Clean Level Selector Pill
+      val levelInteraction = remember { MutableInteractionSource() }
+      val levelPressed by levelInteraction.collectIsPressedAsState()
+      val levelScale by
+        animateFloatAsState(
+          targetValue = if (levelPressed) 0.975f else 1f,
+          animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+          label = "level_btn_scale",
+        )
+      val levelChevronRotation by
+        animateFloatAsState(
+          targetValue = if (showLevelSheet) 180f else 0f,
+          animationSpec = spring(dampingRatio = 0.76f, stiffness = Spring.StiffnessMediumLow),
+          label = "level_chevron",
+        )
       Surface(
         onClick = { showLevelSheet = true },
+        interactionSource = levelInteraction,
         shape = RoundedCornerShape(16.dp),
         color = Color.White.copy(alpha = if (isDark) 0.10f else 0.14f),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
         modifier =
           Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+              scaleX = levelScale
+              scaleY = levelScale
+            }
             .minimumInteractiveComponentSize()
             .testTag("level_selector_button"),
       ) {
@@ -318,6 +359,7 @@ fun HeaderSection(
             imageVector = Icons.Rounded.ExpandMore,
             contentDescription = stringResource(R.string.cd_select_level),
             tint = Color.White.copy(alpha = 0.8f),
+            modifier = Modifier.rotate(levelChevronRotation),
           )
         }
       }
@@ -331,18 +373,44 @@ fun HeaderSection(
       ) {
         Trimester.entries.forEach { trimester ->
           val isSelected = trimester == currentTrimester
+          val tabInteraction = remember(trimester) { MutableInteractionSource() }
+          val tabPressed by tabInteraction.collectIsPressedAsState()
+          val tabScale by
+            animateFloatAsState(
+              targetValue = if (tabPressed) 0.94f else 1f,
+              animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium),
+              label = "trimester_scale_${trimester.key}",
+            )
+          val tabBg by
+            animateColorAsState(
+              targetValue =
+                if (isSelected) {
+                  if (isDark) MaterialTheme.colorScheme.primary else Color.White
+                } else {
+                  Color.White.copy(alpha = if (isDark) 0.10f else 0.14f)
+                },
+              animationSpec = tween(220),
+              label = "trimester_bg_${trimester.key}",
+            )
+          val tabTextColor by
+            animateColorAsState(
+              targetValue =
+                when {
+                  isSelected && !isDark -> MaterialTheme.colorScheme.primary
+                  isSelected && isDark -> Color.White
+                  else -> Color.White.copy(alpha = 0.9f)
+                },
+              animationSpec = tween(220),
+              label = "trimester_fg_${trimester.key}",
+            )
           Surface(
             onClick = {
               haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
               onSelectTrimester(trimester)
             },
+            interactionSource = tabInteraction,
             shape = RoundedCornerShape(13.dp),
-            color =
-              if (isSelected) {
-                if (isDark) MaterialTheme.colorScheme.primary else Color.White
-              } else {
-                Color.White.copy(alpha = if (isDark) 0.10f else 0.14f)
-              },
+            color = tabBg,
             border =
               if (isSelected) {
                 null
@@ -352,6 +420,10 @@ fun HeaderSection(
             modifier =
               Modifier
                 .weight(1f)
+                .graphicsLayer {
+                  scaleX = tabScale
+                  scaleY = tabScale
+                }
                 .minimumInteractiveComponentSize()
                 .testTag("trimester_tab_${trimester.key}"),
           ) {
@@ -363,12 +435,7 @@ fun HeaderSection(
                 text = trimester.displayName,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
-                color =
-                  when {
-                    isSelected && !isDark -> MaterialTheme.colorScheme.primary
-                    isSelected && isDark -> Color.White
-                    else -> Color.White.copy(alpha = 0.9f)
-                  },
+                color = tabTextColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
@@ -514,12 +581,29 @@ private fun HeroToolCapsule(
   testTag: String,
   modifier: Modifier = Modifier,
 ) {
+  val interactionSource = remember { MutableInteractionSource() }
+  val isPressed by interactionSource.collectIsPressedAsState()
+  val scale by
+    animateFloatAsState(
+      targetValue = if (isPressed) 0.94f else 1f,
+      animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+      label = "hero_capsule_scale",
+    )
+
   Surface(
     onClick = onClick,
+    interactionSource = interactionSource,
     shape = CircleShape,
     color = Color.Black.copy(alpha = if (isDark) 0.34f else 0.22f),
     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-    modifier = modifier.minimumInteractiveComponentSize().testTag(testTag),
+    modifier =
+      modifier
+        .graphicsLayer {
+          scaleX = scale
+          scaleY = scale
+        }
+        .minimumInteractiveComponentSize()
+        .testTag(testTag),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),

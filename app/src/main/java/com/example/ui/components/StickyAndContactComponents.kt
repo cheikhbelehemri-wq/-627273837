@@ -1,12 +1,16 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material3.HorizontalDivider
@@ -27,6 +30,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,10 +39,10 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -50,20 +55,6 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.GradeCalculatorLogic
 import com.example.data.MentionTier
-
-private val StickySummaryShape = RoundedCornerShape(22.dp)
-private val ContactIconShape = RoundedCornerShape(14.dp)
-private val ContactBadgeShape = RoundedCornerShape(12.dp)
-private val InstagramGradientBrush =
-  Brush.linearGradient(
-    colors =
-      listOf(
-        Color(0xFFF58529),
-        Color(0xFFDD2A7B),
-        Color(0xFF8134AF),
-        Color(0xFF515BD4),
-      ),
-  )
 
 @Composable
 fun StickyLiveResultBar(
@@ -220,108 +211,92 @@ fun StickyLiveResultBar(
 }
 
 @Composable
-fun DeveloperContactCard(
+fun DeveloperFooterSignature(
   onOpenInstagram: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val haptics = LocalHapticFeedback.current
   val colorScheme = MaterialTheme.colorScheme
+  val interactionSource = remember { MutableInteractionSource() }
+  val isPressed by interactionSource.collectIsPressedAsState()
+  val scale by
+    animateFloatAsState(
+      targetValue = if (isPressed) 0.95f else 1f,
+      animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium),
+      label = "dev_signature_scale",
+    )
+
+  val iconColor = colorScheme.primary
 
   Surface(
     onClick = {
       haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
       onOpenInstagram()
     },
+    interactionSource = interactionSource,
+    shape = CircleShape,
+    color = colorScheme.surfaceVariant.copy(alpha = 0.65f),
+    border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.7f)),
     modifier =
       modifier
-        .fillMaxWidth()
+        .graphicsLayer {
+          scaleX = scale
+          scaleY = scale
+        }
         .minimumInteractiveComponentSize()
         .testTag("instagram_contact_button"),
-    shape = StickySummaryShape,
-    color = colorScheme.surface,
-    border = BorderStroke(1.dp, colorScheme.outline),
   ) {
     Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+      modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Row(
-        modifier = Modifier.weight(1f).padding(end = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        Box(
-          modifier =
-            Modifier
-              .size(44.dp)
-              .clip(ContactIconShape)
-              .background(brush = InstagramGradientBrush),
-          contentAlignment = Alignment.Center,
-        ) {
-          Canvas(modifier = Modifier.size(22.dp)) {
-            val stroke = 2.dp.toPx()
-            drawRoundRect(
-              color = Color.White,
-              topLeft = Offset(stroke * 0.5f, stroke * 0.5f),
-              size = Size(size.width - stroke, size.height - stroke),
-              cornerRadius = CornerRadius(size.width * 0.28f, size.width * 0.28f),
-              style = Stroke(width = stroke),
-            )
-            drawCircle(
-              color = Color.White,
-              radius = size.minDimension * 0.23f,
-              style = Stroke(width = stroke),
-            )
-            drawCircle(
-              color = Color.White,
-              radius = stroke * 0.65f,
-              center = Offset(size.width * 0.74f, size.height * 0.26f),
-            )
-          }
-        }
-
-        Column(modifier = Modifier.weight(1f)) {
-          Text(
-            text = stringResource(R.string.developer_contact_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.ExtraBold,
-            color = colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-          Text(
-            text = stringResource(R.string.developer_contact_subtitle),
-            style = MaterialTheme.typography.labelSmall,
-            color = colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-      }
-
-      Row(
-        modifier =
-          Modifier
-            .clip(ContactBadgeShape)
-            .background(brush = InstagramGradientBrush)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-      ) {
-        Text(
-          text = stringResource(R.string.developer_instagram_handle),
-          style = MaterialTheme.typography.labelMedium,
-          fontWeight = FontWeight.ExtraBold,
-          color = Color.White,
+      Canvas(modifier = Modifier.size(16.dp)) {
+        val stroke = 1.6.dp.toPx()
+        drawRoundRect(
+          color = iconColor,
+          topLeft = Offset(stroke * 0.5f, stroke * 0.5f),
+          size = Size(size.width - stroke, size.height - stroke),
+          cornerRadius = CornerRadius(size.width * 0.28f, size.width * 0.28f),
+          style = Stroke(width = stroke),
         )
-        Icon(
-          imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-          contentDescription = stringResource(R.string.cd_instagram_contact),
-          tint = Color.White,
-          modifier = Modifier.size(15.dp),
+        drawCircle(
+          color = iconColor,
+          radius = size.minDimension * 0.22f,
+          style = Stroke(width = stroke),
+        )
+        drawCircle(
+          color = iconColor,
+          radius = stroke * 0.58f,
+          center = Offset(size.width * 0.74f, size.height * 0.26f),
         )
       }
+
+      Text(
+        text = stringResource(R.string.developer_signature_label),
+        style = MaterialTheme.typography.labelSmall,
+        color = colorScheme.onSurfaceVariant,
+      )
+
+      Text(
+        text = "•",
+        style = MaterialTheme.typography.labelSmall,
+        color = colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+      )
+
+      Text(
+        text = stringResource(R.string.developer_instagram_handle),
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.ExtraBold,
+        color = colorScheme.primary,
+      )
+
+      Icon(
+        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+        contentDescription = stringResource(R.string.cd_instagram_contact),
+        tint = colorScheme.primary.copy(alpha = 0.85f),
+        modifier = Modifier.size(13.dp),
+      )
     }
   }
 }

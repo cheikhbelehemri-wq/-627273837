@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -18,6 +19,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -156,6 +159,12 @@ fun TotalsSummaryCard(
     coeffScale.animateTo(1f, animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium))
   }
 
+  val enteredScale = remember { Animatable(1f) }
+  LaunchedEffect(enteredCount) {
+    enteredScale.animateTo(1.12f, animationSpec = tween(110))
+    enteredScale.animateTo(1f, animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium))
+  }
+
   val colorScheme = MaterialTheme.colorScheme
   Surface(
     modifier = modifier.fillMaxWidth(),
@@ -240,6 +249,11 @@ fun TotalsSummaryCard(
           style = MaterialTheme.typography.titleLarge,
           fontWeight = FontWeight.Black,
           color = colorScheme.secondary,
+          modifier =
+            Modifier.graphicsLayer {
+              scaleX = enteredScale.value
+              scaleY = enteredScale.value
+            },
         )
       }
     }
@@ -296,11 +310,17 @@ fun SubjectPerformanceChartCard(
         val trackOutline = colorScheme.outlineVariant
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
           enteredSubjects.forEach { sub ->
-            val barColor = if (sub.isPassing) colorScheme.secondary else colorScheme.error
+            val targetBarColor = if (sub.isPassing) colorScheme.secondary else colorScheme.error
+            val barColor by
+              animateColorAsState(
+                targetValue = targetBarColor,
+                animationSpec = tween(260),
+                label = "chart_color_${sub.definition.id}",
+              )
             val animatedWidth by
               animateFloatAsState(
                 targetValue = sub.progressFraction,
-                animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
                 label = "chart_bar_${sub.definition.id}",
               )
             Row(
@@ -384,16 +404,31 @@ fun FinalResultCard(
 ) {
   val colorScheme = MaterialTheme.colorScheme
   val haptics = LocalHapticFeedback.current
-  val accentColor = mentionAccentColor(mentionTier)
+  val rawAccentColor = mentionAccentColor(mentionTier)
+  val accentColor by
+    animateColorAsState(
+      targetValue = rawAccentColor,
+      animationSpec = tween(320),
+      label = "result_accent_color",
+    )
   val tintBg = mentionContainerTint(mentionTier, isDark)
-  val headerTint =
-    if (hasAnyInput) {
-      tintBg.copy(alpha = if (isDark) 0.42f else 0.88f)
-    } else {
-      colorScheme.surface
-    }
-  val borderColor =
-    if (hasAnyInput) accentColor.copy(alpha = 0.55f) else colorScheme.outline
+  val headerTint by
+    animateColorAsState(
+      targetValue =
+        if (hasAnyInput) {
+          tintBg.copy(alpha = if (isDark) 0.42f else 0.88f)
+        } else {
+          colorScheme.surface
+        },
+      animationSpec = tween(320),
+      label = "result_header_tint",
+    )
+  val borderColor by
+    animateColorAsState(
+      targetValue = if (hasAnyInput) rawAccentColor.copy(alpha = 0.55f) else colorScheme.outline,
+      animationSpec = tween(320),
+      label = "result_border_color",
+    )
 
   val animatedProgressState =
     animateFloatAsState(
@@ -947,12 +982,29 @@ private fun IntegratedResultAction(
   testTag: String,
   modifier: Modifier = Modifier,
 ) {
+  val interactionSource = remember { MutableInteractionSource() }
+  val isPressed by interactionSource.collectIsPressedAsState()
+  val scale by
+    animateFloatAsState(
+      targetValue = if (isPressed) 0.93f else 1f,
+      animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
+      label = "result_action_scale",
+    )
+
   Surface(
     onClick = onClick,
+    interactionSource = interactionSource,
     shape = ResultActionShape,
     color = bgColor,
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-    modifier = modifier.minimumInteractiveComponentSize().testTag(testTag),
+    modifier =
+      modifier
+        .graphicsLayer {
+          scaleX = scale
+          scaleY = scale
+        }
+        .minimumInteractiveComponentSize()
+        .testTag(testTag),
   ) {
     Column(
       modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 2.dp),

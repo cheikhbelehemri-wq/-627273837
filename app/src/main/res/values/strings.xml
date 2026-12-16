@@ -44,6 +44,7 @@
     <string name="performance_chart_title">نظرة بيانية على أداء المواد</string>
     <string name="subjects_section_title">نقاط المواد الدراسية</string>
     <string name="developer_contact_title">تواصل مع المطور</string>
+    <string name="developer_signature_label">تطوير وملاحظات</string>
     <string name="developer_contact_subtitle">للاقتراحات، الإبلاغ عن الأخطاء أو طلب ميزات جديدة</string>
     <string name="developer_instagram_handle">@xei5h</string>
     <string name="btn_open_instagram">إنستغرام</string>
